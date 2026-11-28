@@ -3770,6 +3770,9 @@
       }).catch(() => { warmMic.done = false; });
     }
     document.addEventListener('pointerdown', warmMic, true);
+    // After the Allow box an iPhone pauses the app's sound; a tap anywhere (or the sound coming back) starts listening again
+    document.addEventListener('pointerdown', () => { if (micWait) { ensureCtx(); setTimeout(() => CanadaRec.micReady(), 60); } }, true);
+    setInterval(() => { const c = CanadaRec.sharedCtx && CanadaRec.sharedCtx(); if (micWait && c && c.state === 'running' && !CanadaRec._micP) CanadaRec.micReady(); }, 1000);
     try { navigator.permissions.query({ name: 'microphone' }).then((q) => { if (q.state === 'granted') setTimeout(warmMic, 0); }).catch(() => {}); } catch (e) { /* not supported */ }   // listening was switched off only because the Allow box took too long
     CanadaRec.micReady = () => { if (micWait && inputPreference === 'voice' && consent && consent.choice === 'yes') { micWait = false; isListening = true; syncVoiceBarVisuals(); setCompanionState('listening'); startRec(); } };
     function startRec() {
@@ -3784,8 +3787,8 @@
       rec.onmissed = () => { if (speaking) return; const t = performance.now(); if (t - (startRec.missT || 0) < 8000) return; startRec.missT = t; showToast(lang === 'fr' ? "Désolé, je n'ai pas bien entendu. Pouvez-vous le redire?" : tr("Sorry, I didn't catch that. Please say it again.")); };
       rec.onerror = (e) => {
         console.warn('Listening problem', e && e.error);
-        if (e && e.error === 'needs-tap' && CanadaRec._micP) micWait = true;
-        if (e && (e.error === 'not-allowed' || e.error === 'needs-tap')) { isListening = false; syncVoiceBarVisuals(); setCompanionState('paused'); showToast(tr('Microphone is off. Tap the green bar to try again.')); }
+        if (e && e.error === 'needs-tap') { micWait = true; isListening = false; syncVoiceBarVisuals(); setCompanionState('paused'); showToast(helperText(lang === 'fr' ? 'Touchez l’écran pour que Reid vous entende.' : tr('Tap the screen so Reid can hear you.'))); return; }
+        if (e && e.error === 'not-allowed') { isListening = false; syncVoiceBarVisuals(); setCompanionState('paused'); showToast(tr('Microphone is off. Tap the green bar to try again.')); }
       };
       try { rec.start(); } catch (e) { console.warn('Could not start listening', e); }
     }
