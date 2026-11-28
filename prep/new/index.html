@@ -3465,7 +3465,7 @@
         .finally(() => { clearTimeout(hint); CanadaRec._micP = null; });
       return CanadaRec._micP;
     }
-    static closeMic() { const m = CanadaRec._mic; CanadaRec._mic = null; if (m) m.getTracks().forEach(t => t.stop()); }
+    static closeMic() { const m = CanadaRec._mic; CanadaRec._mic = null; if (m) m.getTracks().forEach(t => t.stop()); if (m && !CanadaRec.live) CanadaRec.session("playback"); }
     _dropStream() {   // let go of this listener's microphone; the shared one closes only when nobody uses it (and never on computers)
       const s = this._stream; if (!s) return;
       if (!this._shared) { s.getTracks().forEach(t => t.stop()); return; }
@@ -3564,7 +3564,18 @@
         an.getByteTimeDomainData(d); let sum = 0; for (let i = 0; i < d.length; i++) { const x = (d[i] - 128) / 128; sum += x * x; }
         setMouth(Math.min(1, Math.sqrt(sum / d.length) * 7)); mouthRaf = requestAnimationFrame(tick); };
       mouthRaf = requestAnimationFrame(tick); }
+    // A clear Stop button whenever Reid talks, on every device (Rama, 28 Nov: tapping anywhere wasn't obvious enough)
+    function stopBtn(on) {
+      let b = document.getElementById('reidStopBtn');
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'reidStopBtn'; b.className = 'tactile-btn';
+        b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:9000;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:#B84A27;color:#fff;font:inherit;font-weight:800;font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none;align-items:center;gap:8px';
+        b.addEventListener('click', (e) => { e.stopPropagation(); hush(true); });
+        document.body.appendChild(b); }
+      b.innerHTML = '<span aria-hidden="true">■</span> ' + helperText(lang === 'fr' ? 'Arrêter Reid' : tr('Stop Reid'));
+      b.style.display = on ? 'inline-flex' : 'none';
+    }
     function talkFace(on) {
+      try { stopBtn(on); } catch (e) { /* not ready yet */ }
       if (!on) { mouthAn = null; setMouth(0); }
       const e = document.getElementById('companionEmblem'); if (e) e.classList.toggle('reid-talk', !!on);
       const cap = document.getElementById('companionStateCaption'), dot = document.getElementById('companionStatusDot');
@@ -3756,6 +3767,7 @@
     function warmMic() {
       if (warmMic.done || !(consent && consent.choice === 'yes') || inputPreference !== 'voice') return;
       warmMic.done = true;
+      if (IOS) CanadaRec.session('play-and-record');
       CanadaRec.getMic().then(() => {
         // on iPhone an open microphone makes Reid quiet: let go now that it's allowed; asking again later won't show a box
         if (!CanadaRec.keepMic) setTimeout(() => { if (!CanadaRec._micUsers) CanadaRec.closeMic(); }, 1500);
@@ -3763,7 +3775,8 @@
     }
     document.addEventListener('pointerdown', warmMic, true);
     // After the Allow box an iPhone pauses the app's sound; a tap anywhere (or the sound coming back) starts listening again
-    document.addEventListener('pointerdown', () => { if (micWait) { ensureCtx(); setTimeout(() => CanadaRec.micReady(), 60); } }, true);
+    document.addEventListener('pointerdown', () => { if (micWait) ensureCtx(); }, true);
+    document.addEventListener('click', () => setTimeout(() => { if (micWait) CanadaRec.micReady(); }, 0));
     setInterval(() => { const c = CanadaRec.sharedCtx && CanadaRec.sharedCtx(); if (micWait && c && c.state === 'running' && !CanadaRec._micP) CanadaRec.micReady(); }, 1000);
     try { navigator.permissions.query({ name: 'microphone' }).then((q) => { if (q.state === 'granted') setTimeout(warmMic, 0); }).catch(() => {}); } catch (e) { /* not supported */ }   // listening was switched off only because the Allow box took too long
     CanadaRec.micReady = () => { if (micWait && inputPreference === 'voice' && consent && consent.choice === 'yes') { micWait = false; isListening = true; syncVoiceBarVisuals(); setCompanionState('listening'); startRec(); } };
