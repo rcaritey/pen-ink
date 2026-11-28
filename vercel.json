@@ -62,6 +62,10 @@
       "dest": "/prep/ai/index.html"
     },
     {
+      "src": "/[Tt]alktest/?",
+      "dest": "/prep/duplex/index.html"
+    },
+    {
       "handle": "filesystem"
     }
   ],
