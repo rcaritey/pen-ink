@@ -3338,6 +3338,7 @@
       const rate = this._ctx.sampleRate, step = rate / 16000;
       // voice activity: a phrase starts when the sound rises well above the room's noise, and ends after a pause
       let zeroMs = 0, noise = 0.002, speaking = false, quietMs = 0, loudMs = 0, buf = [], pre = [], lvlT = 0, deadMs = 0;
+      let echoLvl = 0, bargeMs = 0, barged = false;   // talking over Reid (Rama, 28 Nov)
       const START_MS = 120, MAX_MS = 25000, blockMs = 4096 / rate * 1000;
       // Each person's pace (Rama, 17 & 25 Nov): new people get a long, patient wait before an answer counts as finished;
       // it learns from the pauses they take mid-answer, and gets quicker only as they show they're ready sooner.
@@ -3371,6 +3372,21 @@
         // follows the room's own noise
         const loud = rms > Math.max(0.0035, noise * 3.5);
         const now = performance.now(); if (now - lvlT > 90) { lvlT = now; CanadaRec.level(Math.min(1, rms / Math.max(0.02, noise * 8))); }
+        // Talking over Reid: his own voice leaking back from the speakers used to open one long "echo" phrase that lasted
+        // as long as he talked, so a person cutting in was never noticed and their words were thrown away with the echo.
+        // Now, while he talks, we learn how loud his echo is; a voice clearly louder than it, for a fifth of a second,
+        // turns him down at once and starts a fresh phrase so their words are kept.
+        const talkState = CanadaRec.appTalking ? CanadaRec.appTalking() : 0;   // 1 = Reid talking (learn his echo), 2 = he can be cut off
+        if (talkState) {
+          // his echo's loudest level is held through the breaks between his sentences, fading only slowly
+          const over = talkState === 2 && rms > Math.max(0.006, echoLvl * 2.2, noise * 5);
+          if (!over) echoLvl = Math.max(Math.min(rms, 0.2), echoLvl * 0.99);
+          bargeMs = over ? bargeMs + blockMs : 0;
+          if (bargeMs >= 180 && !barged) {
+            barged = true; CanadaRec.talkOver();
+            if (speaking && this._echo) { buf = buf.slice(-3); quietMs = 0; this._echo = false; CanadaRec.hearing(true); }   // keep only the start of their words
+          }
+        } else { echoLvl = 0; bargeMs = 0; barged = false; }
         if (!speaking) {
           noise = noise * 0.95 + Math.min(rms, 0.05) * 0.05;
           pre.push(out); if (pre.length > 3) pre.shift();   // keep the start of the first word
@@ -3514,6 +3530,7 @@
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     let speakStart = 0, talkWords = new Set(), ducked = false, duckTimer = null, sayGen = 0, cutAt = 0;
     const vwords = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter((w) => w.length > 1);
+    CanadaRec.appTalking = () => (speaking && audioEl && !ducked ? (performance.now() - speakStart > 900 ? 2 : 1) : 0);
     CanadaRec.talkingNow = (start) => !!(start && speaking && performance.now() - speakStart < 900);
     CanadaRec.talkOver = () => {
       if (!speaking || !audioEl || performance.now() - speakStart < 900) return;
