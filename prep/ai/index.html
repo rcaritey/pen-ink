@@ -11055,5 +11055,25 @@
     requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.classList.remove('wh-boot'); setTimeout(() => { const sp = document.getElementById('whSplash'); if (sp) sp.remove(); }, 400); }));
   </script>
 <script src="/prep/ai/alt.js?v=48488600"></script>
+<script>/* Microphone check (Rama, 28 Nov): add ?mic to the address to see what the microphone is doing */
+(function () { if (!/[?&]mic\b/.test(location.search)) return;
+  const box = document.createElement('div'); box.setAttribute('data-notr', '');
+  box.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:99999;background:#1E2634;color:#fff;font:13px/1.35 monospace;padding:8px 10px;border-radius:10px;opacity:.92;pointer-events:none;white-space:pre-wrap';
+  document.body.appendChild(box);
+  const log = []; const ow = console.warn; console.warn = function () { try { log.push(new Date().toTimeString().slice(0, 8) + ' ' + [].map.call(arguments, (a) => (a && a.message) || String(a)).join(' ')); if (log.length > 3) log.shift(); } catch (e) {} return ow.apply(console, arguments); };
+  let perm = '?'; try { navigator.permissions.query({ name: 'microphone' }).then((q) => { perm = q.state; q.onchange = () => { perm = q.state; }; }).catch(() => { perm = 'n/a'; }); } catch (e) { perm = 'n/a'; }
+  let peak = 0; const oldLevel = CanadaRec.level; CanadaRec.level = function (v) { peak = Math.max(peak * 0.9, v || 0); return oldLevel.apply(this, arguments); };
+  const yn = (b) => (b ? 'yes' : 'no');
+  setInterval(() => { try {
+    const c = CanadaRec.sharedCtx && CanadaRec.sharedCtx(), m = CanadaRec._mic, tr0 = m && m.getAudioTracks()[0];
+    box.textContent = 'MIC CHECK  ' + (typeof IOS !== 'undefined' && IOS ? 'iPhone/iPad' : 'computer/Android') + '\n'
+      + 'permission: ' + perm + ' | asking now: ' + yn(CanadaRec._micP) + '\n'
+      + 'sound system: ' + (c ? c.state : 'not started') + ' | mic track: ' + (tr0 ? tr0.readyState + (tr0.muted ? ' (muted)' : '') : 'none') + '\n'
+      + 'voice mode: ' + yn(inputPreference === 'voice') + ' | agreed: ' + yn(consent && consent.choice === 'yes') + ' | listening on: ' + yn(isListening) + '\n'
+      + 'listener running: ' + yn(rec && rec._running) + ' | Reid talking: ' + yn(speaking) + ' | waiting for tap: ' + yn(typeof micWait !== 'undefined' && micWait) + '\n'
+      + 'screen: ' + ((steps[currentIndex] || {}).id || '?') + ' | sound heard: ' + (peak > 0.05 ? 'YES ' : 'no ') + Math.round(peak * 100) + '%\n'
+      + (log.length ? log.join('\n') : 'no problems logged');
+  } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
+})();</script>
 </body>
 </html>
