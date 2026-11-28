@@ -3536,8 +3536,11 @@
       if (!speaking || !audioEl || performance.now() - speakStart < 900) return;
       // the person started talking: Reid goes silent at once (Rama, 24 Nov). If the words turn out to be his own voice
       // coming back through the speaker, he carries on; anything else stops him for good.
-      audioEl.volume = 0; ducked = true; clearTimeout(duckTimer);
-      duckTimer = setTimeout(() => { if (ducked && audioEl) hush(false); }, 2500);
+      // Reid no longer goes silent at the first sound (Rama, 28 Nov): on a computer his own voice comes back through the
+      // microphone, so muting on sound made him cut in and out. He keeps talking until real words that aren't his arrive
+      // (onHeard stops him then), or the person taps Stop Reid.
+      ducked = true; clearTimeout(duckTimer);
+      duckTimer = setTimeout(() => { ducked = false; }, 3000);
     };
     // stop Reid now (new page, the person spoke, or a new thing to say)
     // play Reid's voice through the shared sound system; resolves true once played (or stopped), false if it couldn't
@@ -3572,7 +3575,9 @@
         b.addEventListener('click', (e) => { e.stopPropagation(); hush(true); });
         document.body.appendChild(b); }
       b.innerHTML = '<span aria-hidden="true">■</span> ' + helperText(lang === 'fr' ? 'Arrêter Reid' : tr('Stop Reid'));
-      b.style.display = on ? 'inline-flex' : 'none';
+      // one Stop button, not two (Rama, 28 Nov): on screens with the microphone bar, the bar itself becomes "Stop Reid"
+      const bar = document.getElementById('speakToggleBtn'), barShown = !!(bar && bar.offsetParent && bar.getBoundingClientRect().height > 0);
+      b.style.display = on && !barShown ? 'inline-flex' : 'none';
     }
     function talkFace(on) {
       try { stopBtn(on); } catch (e) { /* not ready yet */ }
@@ -9493,7 +9498,7 @@
       const SPK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
       const PAU = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="9" y1="5" x2="9" y2="19"/><line x1="15" y1="5" x2="15" y2="19"/></svg>';
       const LOOK = {   // colours set directly: the prebuilt stylesheet only has the classes the app already used
-        talk: { bg: '#FBEDE4', bd: 'rgba(184,74,39,.5)', badge: '#B84A27', icon: SPK, color: '#7A2E12', t: () => L2(helperName() + ' is talking', helperName() + ' parle'), sub: () => L2('Tap to stop', 'Touchez pour arrêter') },
+        talk: { bg: '#FBEDE4', bd: 'rgba(184,74,39,.5)', badge: '#B84A27', icon: SPK, color: '#7A2E12', t: () => L2('Stop ' + helperName(), 'Arrêter ' + helperName()), sub: () => L2(helperName() + ' is talking', helperName() + ' parle') },
         hear: { bg: '#D5E8D9', bd: '#3B5E42', badge: '#1E4627', icon: MIC, color: '#1E4627', t: () => L2('Hearing you…', 'Je vous entends…'), sub: () => L2('Keep going', 'Continuez') },
         listen: { bg: '#E5EFE7', bd: 'rgba(59,94,66,.4)', badge: '#3B5E42', icon: MIC, color: '#1E4627', t: () => L2('Listening', 'J’écoute'), sub: () => L2('Tap to pause', 'Touchez pour mettre en pause') },
         paused: { bg: '#F0EBE1', bd: '#D6CFC0', badge: '#5D6B7E', icon: PAU, color: '#1E2634', t: () => L2('Paused', 'En pause'), sub: () => L2('Tap to speak', 'Touchez pour parler') }
