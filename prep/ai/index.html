@@ -3758,7 +3758,19 @@
     }
     CanadaRec.keepMic = !IOS;
     CanadaRec.askHint = () => showToast(lang === 'fr' ? 'Touchez « Autoriser » pour que Reid vous entende.' : tr('Tap "Allow" so Reid can hear you.'));
-    let micWait = false;   // listening was switched off only because the Allow box took too long
+    let micWait = false;
+    // Ask for the microphone at the first tap of every visit (Rama, 28 Nov): returning people never see the privacy page,
+    // and iPhones ask again each visit, so the Allow box used to appear only after Reid's first line.
+    function warmMic() {
+      if (warmMic.done || !(consent && consent.choice === 'yes') || inputPreference !== 'voice') return;
+      warmMic.done = true;
+      CanadaRec.getMic().then(() => {
+        // on iPhone an open microphone makes Reid quiet: let go now that it's allowed; asking again later won't show a box
+        if (!CanadaRec.keepMic) setTimeout(() => { if (!CanadaRec._micUsers) CanadaRec.closeMic(); }, 1500);
+      }).catch(() => { warmMic.done = false; });
+    }
+    document.addEventListener('pointerdown', warmMic, true);
+    try { navigator.permissions.query({ name: 'microphone' }).then((q) => { if (q.state === 'granted') setTimeout(warmMic, 0); }).catch(() => {}); } catch (e) { /* not supported */ }   // listening was switched off only because the Allow box took too long
     CanadaRec.micReady = () => { if (micWait && inputPreference === 'voice' && consent && consent.choice === 'yes') { micWait = false; isListening = true; syncVoiceBarVisuals(); setCompanionState('listening'); startRec(); } };
     function startRec() {
       if (inputPreference !== 'voice' || !isListening || recRec || isRecording || (IOS && speaking)) return;
@@ -6149,7 +6161,7 @@
     function setConsent(choice) {
       consent = { choice, at: new Date().toISOString() };
       if (choice === 'no') { hush(); stopRec(); CanadaRec.closeMic(); setInputMode('tap'); readAloud = false; }
-      else if (inputPreference === 'voice') { ensureCtx(); CanadaRec.getMic().catch(() => {}); isListening = true; setTimeout(startRec, 200); }
+      else if (inputPreference === 'voice') { ensureCtx(); warmMic.done = false; warmMic(); isListening = true; setTimeout(startRec, 200); }
       saveAll();
     }
     steps.splice(steps.findIndex((x) => x.id === 'setup'), 0, { id: 'consent', phaseIndex: 0, mode: 'consent', topic: 'Your information', question: 'Your information', answer: '', customActive: false, customOptionLabel: null, nextLabel: 'Next', presets: [] });
