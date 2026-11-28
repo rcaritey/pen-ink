@@ -3568,7 +3568,10 @@
       if (!on) { mouthAn = null; setMouth(0); }
       const e = document.getElementById('companionEmblem'); if (e) e.classList.toggle('reid-talk', !!on);
       const cap = document.getElementById('companionStateCaption'), dot = document.getElementById('companionStatusDot');
-      if (on && cap) { cap.textContent = tr('Reid is talking'); cap.className = 'block text-[11px] font-bold text-[#B84A27] mt-0.5 truncate'; if (dot) dot.className = 'w-3 h-3 rounded-full bg-[#D97A3A] border-2 border-[#FAF7F0] absolute -bottom-0.5 -right-0.5'; }
+      // iPhone can't hear someone talk over Reid (its microphone is off while he speaks), so say how to stop him (Rama, 28 Nov)
+      if (on && IOS) { let seen = false; try { seen = localStorage.getItem('wellheard-tap-tip') === '1'; localStorage.setItem('wellheard-tap-tip', '1'); } catch (e) { /* private mode */ }
+        if (!seen) showToast(helperText(lang === 'fr' ? 'Astuce : touchez l’écran pour arrêter Reid et parler.' : tr('Tip: tap the screen to stop Reid and talk.'))); }
+      if (on && cap) { cap.textContent = IOS ? helperText(lang === 'fr' ? 'Touchez pour arrêter Reid' : tr('Tap to stop Reid')) : tr('Reid is talking'); cap.className = 'block text-[11px] font-bold text-[#B84A27] mt-0.5 truncate'; if (dot) dot.className = 'w-3 h-3 rounded-full bg-[#D97A3A] border-2 border-[#FAF7F0] absolute -bottom-0.5 -right-0.5'; }
       else if (!on && typeof setCompanionState === 'function') setCompanionState(inputPreference === 'voice' && isListening ? 'listening' : 'paused');
     }
     function hush(listen) {
