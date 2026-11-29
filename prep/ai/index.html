@@ -7466,7 +7466,7 @@
     LISTMODES.basicsCheck = 1; LISTMODES.goalqs = 1;
     // the order of Prepare; the doctor-style questions (dq0, dq1, …) always follow "detail"
     const PREP_ORDER = ['setup', 'setupSize', 'helper', 'setupMode', 'setupRead', 'consent', 'name', 'basicsCheck', 'about', 'conditions', 'meds', 'allergies', 'who', 'day', 'time', 'where',
-      'concerns', 'story', 'goal', 'ideas', 'detail', 'priority', 'review', 'ready'];
+      'concerns', 'story', 'goal', 'detail', 'ideas', 'priority', 'review', 'ready'];   // what the doctor may ask comes before Reid's question ideas, so the answers shape them (Rama, 29 Nov)
     function orderPrep() {
       const prep = steps.filter((s) => s.phaseIndex === 0), dq = prep.filter((s) => /^dq\d+$/.test(s.id));
       const main = prep.filter((s) => !/^dq\d+$/.test(s.id) && s.id !== 'ask' && s.id !== 'review')   // no separate Check everything: the Ready page shows the pages and every part can be changed there (Rama, 24 Nov)
@@ -7480,7 +7480,7 @@
     { const sd = spliceDetail; spliceDetail = function () { sd(); orderPrep(); }; }
     // the doctor-style questions, now framed as getting ready for what the care team may ask
     Object.assign(SID('detail'), { topic: 'What they may ask', question: 'Want to get ready for what the doctor may ask you?',
-      helperText: "Reid will ask you about 5 questions a doctor would likely ask, one at a time, so your answers are ready. Answer in your own words, or skip any. He can't diagnose." });
+      helperText: "Reid will ask you about 5 questions a doctor would likely ask, one at a time, so your answers are ready. Your answers also help him suggest better questions for you to ask. Answer in your own words, or skip any. He can't diagnose." });
     SID('ideas').topic = 'Questions for the doctor';
     Object.assign(FR, {
       'Your age, gender, height and weight?': 'Votre âge, genre, taille et poids ?',
@@ -7492,7 +7492,7 @@
       'A test, referral or results': 'Un test, une référence ou des résultats', 'A plan for what comes next': 'Un plan pour la suite', 'Something else': 'Autre chose',
       'Tap above, or say what you hope for...': 'Touchez ci-dessus, ou dites ce que vous espérez...', 'Say or type what you hope to get out of it...': 'Dites ou écrivez ce que vous espérez en tirer...',
       'Want to get ready for what the doctor may ask you?': 'Voulez-vous vous préparer à ce que le médecin pourrait vous demander ?',
-      "Reid will ask you about 5 questions a doctor would likely ask, one at a time, so your answers are ready. Answer in your own words, or skip any. He can't diagnose.": 'Reid va vous poser environ 5 questions qu’un médecin poserait sans doute, une à la fois, pour que vos réponses soient prêtes. Répondez avec vos mots, ou passez celles que vous voulez. Il ne peut pas poser de diagnostic.',
+      "Reid will ask you about 5 questions a doctor would likely ask, one at a time, so your answers are ready. Your answers also help him suggest better questions for you to ask. Answer in your own words, or skip any. He can't diagnose.": 'Reid va vous poser environ 5 questions qu’un médecin poserait sans doute, une à la fois, pour que vos réponses soient prêtes. Vos réponses l’aident aussi à vous suggérer de meilleures questions à poser. Répondez avec vos mots, ou passez celles que vous voulez. Il ne peut pas poser de diagnostic.',
       'About you': 'À propos de vous', 'Your goal': 'Votre objectif', 'What they may ask': 'Ce qu’on pourrait vous demander', 'Your basics': 'Vos informations'
     });
 
