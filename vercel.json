@@ -6,6 +6,9 @@
     "api/places.js": {
       "includeFiles": "data/places/**",
       "memory": 1024
+    },
+    "api/stt.js": {
+      "maxDuration": 60
     }
   },
   "routes": [

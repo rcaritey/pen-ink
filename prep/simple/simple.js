@@ -8,7 +8,7 @@
   'use strict';
   const T = (en, fr) => (typeof L2 === 'function' ? L2(en, fr) : en);
   const MAX_S = 5 * 60;          // one clip: up to 5 minutes
-  const PIECE_S = 50;            // the listening service takes up to 60 s at a time
+  const PIECE_S = 25;            // pieces the same size as the live listener's longest phrase, which is proven to work
 
   // ---------- 1. switch off live listening everywhere ----------
   startRec = function () {};                       // nothing starts the live listener any more
@@ -146,6 +146,7 @@
       showToast(T('Here’s what I wrote. Fix anything you like, then tap Next.', 'Voici ce que j’ai écrit. Corrigez si besoin, puis touchez Suivant.'));
     } catch (err) {
       console.warn('Writing it down', err);
+      diag('stt-fail ' + String(err && (err.message || err.name) || err).slice(0, 120), clip, n);
       showToast(T('I couldn’t write that down — the connection may be slow. Please try again, or type your answer.', 'Je n’ai pas pu l’écrire — la connexion est peut-être lente. Réessayez, ou écrivez votre réponse.'));
     } finally { busy = false; paint(); }
   }
@@ -161,7 +162,7 @@
   }
   // pieces of up to 50 s, each cut at the quietest moment of its last 6 s so no word is split
   function split(pcm) {
-    const out = [], max = PIECE_S * 16000, look = 6 * 16000, win = 1600;
+    const out = [], max = PIECE_S * 16000, look = 4 * 16000, win = 1600;
     let at = 0;
     while (pcm.length - at > max) {
       let best = at + max, bestE = Infinity;
@@ -178,9 +179,22 @@
     wav.setUint32(28, 32000, true); wav.setUint16(32, 2, true); wav.setUint16(34, 16, true); w(36, 'data'); wav.setUint32(40, pcm.length * 2, true);
     for (let i = 0; i < pcm.length; i++) { const s = Math.max(-1, Math.min(1, pcm[i])); wav.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true); }
     const loc = (typeof LOC === 'object' && LOC[lang]) || 'en-CA';
-    const r = await fetch('/api/stt?lang=' + encodeURIComponent(loc), { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav.buffer });
-    if (!r.ok) throw new Error('stt ' + r.status);
-    const d = await r.json(); return d && d.ok ? String(d.text || '').trim() : '';
+    // a passing network or server hiccup: try up to three times before giving up
+    let last = null;
+    for (let i = 0; i < 3; i++) {
+      if (i) await new Promise((ok) => setTimeout(ok, 800 * i));
+      try {
+        const r = await fetch('/api/stt?lang=' + encodeURIComponent(loc), { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: new Blob([wav.buffer], { type: 'audio/wav' }) });
+        if (r.ok) { const d = await r.json(); return d && d.ok ? String(d.text || '').trim() : ''; }
+        last = new Error('stt ' + r.status + ' ' + (await r.text().catch(() => '')).slice(0, 60));
+        if (r.status === 400 || r.status === 403 || r.status === 413) break;   // trying again won't help
+      } catch (e) { last = e; }
+    }
+    throw last || new Error('stt');
+  }
+  // a technical note (no words, no audio) to the server logs so phone problems can be fixed
+  function diag(reason, clip, n) {
+    try { fetch('/api/diag', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reason: 'r3 ' + reason, ctx: clip && clip.rate, live: n, step: clip && clip.step && clip.step.id, ua: navigator.userAgent, v: 'r3' }) }); } catch (e) { /* best effort */ }
   }
 
   paint();
