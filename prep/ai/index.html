@@ -3536,6 +3536,10 @@
     // coming back, so it's ignored. A voice that starts later turns Reid down at once; if the words
     // aren't Reid's own, he stops and listens.
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    // Talk over Reid on iPhone too (Rama, 28 Nov): the /talktest page showed an iPhone (iOS 18) keeps the microphone on and
+    // hears the person clearly while Reid plays, with Reid still loud. So iPhones now listen while Reid talks, like computers.
+    // Add ?nodup to the address to go back to the old iPhone way (microphone off while Reid talks).
+    const IOS_HALF = IOS && /[?&]nodup\b/.test(location.search);
     let speakStart = 0, talkWords = new Set(), ducked = false, duckTimer = null, sayGen = 0, cutAt = 0;
     const vwords = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter((w) => w.length > 1);
     CanadaRec.appTalking = () => (speaking && audioEl && !ducked ? (performance.now() - speakStart > 900 ? 2 : 1) : 0);
@@ -3593,9 +3597,9 @@
       const e = document.getElementById('companionEmblem'); if (e) e.classList.toggle('reid-talk', !!on);
       const cap = document.getElementById('companionStateCaption'), dot = document.getElementById('companionStatusDot');
       // iPhone can't hear someone talk over Reid (its microphone is off while he speaks), so say how to stop him (Rama, 28 Nov)
-      if (on && IOS) { let seen = false; try { seen = localStorage.getItem('wellheard-tap-tip') === '1'; localStorage.setItem('wellheard-tap-tip', '1'); } catch (e) { /* private mode */ }
+      if (on && IOS_HALF) { let seen = false; try { seen = localStorage.getItem('wellheard-tap-tip') === '1'; localStorage.setItem('wellheard-tap-tip', '1'); } catch (e) { /* private mode */ }
         if (!seen) showToast(helperText(lang === 'fr' ? 'Astuce : touchez l’écran pour interrompre Reid.' : tr('Tip: tap the screen to interrupt Reid.'))); }
-      if (on && cap) { cap.textContent = IOS ? helperText(lang === 'fr' ? 'Touchez pour interrompre Reid' : tr('Tap to interrupt Reid')) : tr('Reid is talking'); cap.className = 'block text-[11px] font-bold text-[#B84A27] mt-0.5 truncate'; if (dot) dot.className = 'w-3 h-3 rounded-full bg-[#D97A3A] border-2 border-[#FAF7F0] absolute -bottom-0.5 -right-0.5'; }
+      if (on && cap) { cap.textContent = IOS_HALF ? helperText(lang === 'fr' ? 'Touchez pour interrompre Reid' : tr('Tap to interrupt Reid')) : tr('Reid is talking'); cap.className = 'block text-[11px] font-bold text-[#B84A27] mt-0.5 truncate'; if (dot) dot.className = 'w-3 h-3 rounded-full bg-[#D97A3A] border-2 border-[#FAF7F0] absolute -bottom-0.5 -right-0.5'; }
       else if (!on && typeof setCompanionState === 'function') setCompanionState(inputPreference === 'voice' && isListening ? 'listening' : 'paused');
     }
     function hush(listen) {
@@ -3772,7 +3776,7 @@
       if (!cmdOnly) { t = stripEcho(t); if (!t) return; }
       heard(t);
     }
-    CanadaRec.keepMic = !IOS;
+    CanadaRec.keepMic = !IOS_HALF;
     CanadaRec.askHint = () => showToast(lang === 'fr' ? 'Touchez « Autoriser » pour que Reid vous entende.' : tr('Tap "Allow" so Reid can hear you.'));
     let micWait = false;
     // Ask for the microphone at the first tap of every visit (Rama, 28 Nov): returning people never see the privacy page,
@@ -3794,7 +3798,7 @@
     try { navigator.permissions.query({ name: 'microphone' }).then((q) => { if (q.state === 'granted') setTimeout(warmMic, 0); }).catch(() => {}); } catch (e) { /* not supported */ }   // listening was switched off only because the Allow box took too long
     CanadaRec.micReady = () => { if (micWait && inputPreference === 'voice' && consent && consent.choice === 'yes') { micWait = false; isListening = true; syncVoiceBarVisuals(); setCompanionState('listening'); startRec(); } };
     function startRec() {
-      if (inputPreference !== 'voice' || !isListening || recRec || isRecording || (IOS && speaking)) return;
+      if (inputPreference !== 'voice' || !isListening || recRec || isRecording || (IOS_HALF && speaking)) return;
       if (steps[currentIndex].mode === 'landing') return;
       if (!(consent && consent.choice === 'yes')) return;
       if (rec) return;
@@ -3854,7 +3858,7 @@
       hush(); const g = sayGen; speaking = true; speakStart = performance.now(); talkFace(true);
       if (isMT() && !raw && !Object.values(uic()).includes(text)) { text = await mt(text); if (g !== sayGen) return; }
       talkWords = new Set(vwords(text)); sayLog.push({ at: Date.now(), text: String(text) });
-      if (IOS) stopRec(); else if (isListening) startRec();
+      if (IOS_HALF) stopRec(); else if (isListening) startRec();
       try {
         const parts = speechParts(text);
         const get = ttsGet;
@@ -7108,7 +7112,7 @@
     async function playLine(line) {
       const nums = (recapSrc[line] || []).slice().sort((a, b) => a - b);
       if (!nums.length) { showToast(L2('No recording for this line.', 'Pas d’enregistrement pour cette ligne.')); return; }
-      hush(); const g = sayGen; speaking = true; if (IOS) stopRec();
+      hush(); const g = sayGen; speaking = true; if (IOS_HALF) stopRec();
       ensureCtx();
       for (const n of nums) {
         if (g !== sayGen) break;
@@ -10201,7 +10205,7 @@
     // Each transcript line has its own sound clip on this phone (in-app recordings and uploaded ones; a pasted text has none).
     let txPlaying = false;
     async function playNums(nums, onLine) {
-      hush(); const g = sayGen; speaking = true; txPlaying = true; if (IOS) stopRec();
+      hush(); const g = sayGen; speaking = true; txPlaying = true; if (IOS_HALF) stopRec();
       ensureCtx();
       for (const n of nums) {
         if (g !== sayGen || !txPlaying) break;
@@ -11092,6 +11096,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=71503002"></script>
+<script src="/prep/ai/alt.js?v=9635668"></script>
 </body>
 </html>
