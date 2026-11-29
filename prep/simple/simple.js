@@ -222,11 +222,26 @@
       if (step && SAY_MODES.has(step.mode)) {
         const low = text.toLowerCase().replace(/[.!,?]/g, '').trim();
         if (/^(next|back|go back|suivant|retour|done|ok|okay)$/.test(low)) { showToast(T('Tap Next when you’re ready.', 'Touchez Suivant quand vous êtes prêt.')); return; }
-        let say = text;
-        if (step.mode === 'condlist') {   // said on the conditions screen = a list of conditions: drop "uh", "um", "and so" and add each one
-          say = 'add ' + text.replace(/\b(uh+|um+|er+|erm|hmm+|you know|like|so|euh|bon)\b[,.]?/gi, ' ').replace(/\s*[.;]\s*/g, ', ').replace(/(,\s*)+/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '').replace(/\s+/g, ' ');
+        let spoken = text;
+        // conditions: the AI reads the whole clip against the list, so "remove ADC slip disc, add ADHD and slipped disc"
+        // takes one off and adds two, misheard words fixed (Rama, 29 Nov). Without it, the plain rules below.
+        if (step.mode === 'condlist') { const d = await listAct(text, step); if (d) {
+          if (steps[currentIndex] !== step) return;
+          if (d.action === 'list' || d.add.length || d.remove.length || d.remove_all) {
+            const same = (a, b) => { const c = (x) => String(x || '').toLowerCase().replace(/[^a-z0-9à-ÿ ]/g, '').trim(); a = c(a); b = c(b); return !!a && !!b && (a === b || a.includes(b) || b.includes(a)); };
+            let l = condList(); if (d.remove_all) l = []; else if (d.remove.length) l = l.filter((x) => !d.remove.some((r) => same(r, x)));
+            condSet(l, false); if (d.add.length) condAdd(d.add.join(', '));
+            renderList(); applyLang(); try { setCompanionState('captured'); } catch (e) { /* no helper */ }
+            const msg = d.reply || T('Done. Check the list, then tap Next.', 'C’est fait. Vérifiez la liste, puis touchez Suivant.');
+            if (!cut) showToast(msg); try { if (readAloud) say(msg, true); } catch (e) { /* quiet */ }
+            return;
+          }
+          if (d.action === 'none') { if (!cut) showToast(T('I didn’t hear a condition. Tap the microphone and try again.', 'Je n’ai pas entendu de problème de santé. Touchez le micro et réessayez.')); return; }
+        } }
+        if (step.mode === 'condlist' && !/\b(remove|delete|take off|take out|not|clear|enlève|retire|supprime|efface)\b/i.test(text)) {   // said on the conditions screen = a list of conditions: drop "uh", "um", "and so" and add each one
+          spoken = 'add ' + text.replace(/\b(uh+|um+|er+|erm|hmm+|you know|like|so|euh|bon)\b[,.]?/gi, ' ').replace(/\s*[.;]\s*/g, ', ').replace(/(,\s*)+/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '').replace(/\s+/g, ' ');
         }
-        try { heard(say); } catch (e) { console.warn('screen could not take it', e); }
+        try { heard(spoken); } catch (e) { console.warn('screen could not take it', e); }
         try { setCompanionState('captured'); } catch (e) { /* no helper */ }
         const said = text.replace(/[.!?]+$/, ''); if (!cut) showToast(T('I heard: “' + said + '”. Check the screen, fix anything, then tap Next.', 'J’ai entendu : « ' + said + ' ». Vérifiez l’écran, corrigez si besoin, puis touchez Suivant.'));
         return;
@@ -247,6 +262,19 @@
     } finally { busy = false; paint(); }
   }
 
+  async function listAct(text, st) {
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 15000);
+      const h = document.querySelector('#appContainer > section h1, #appContainer > section h2');
+      const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
+        body: JSON.stringify({ mode: 'act', lang, text, kind: 'list', screen: (h ? h.textContent.trim() : '') + ' (' + st.id + ')', question: tr(st.question || ''),
+          answer: '', list: condList(), meds: [], buttons: [], last: '', history: [] }) });
+      clearTimeout(tm);
+      const d = r.ok ? await r.json().catch(() => null) : null;
+      if (!d || !d.ok) { diag('act ' + r.status, null, 0); return null; }
+      d.add = d.add || []; d.remove = d.remove || []; return d;
+    } catch (e) { diag('act fail ' + String(e && e.name || e), null, 0); return null; }
+  }
   // the clip as 16 kHz samples (the listening service's format)
   function to16k(blocks, rate) {
     let n = 0; blocks.forEach((b) => { n += b.length; });
