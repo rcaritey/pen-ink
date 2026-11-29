@@ -9481,7 +9481,7 @@
           const box = document.activeElement, prior = box.value.trim(), got = condAdd((prior ? prior + ', ' : '') + String(t).replace(/^(add|ajoute)\s+/i, ''));
           if (!got.length) return hC.apply(this, arguments);
           box.value = ''; renderList(); applyLang(); const nb = document.getElementById('condAdd'); if (nb) nb.focus();
-          setCompanionState('captured'); say(got.join(L2(' and ', ' et ')) + L2(' added. Any others? Or say next.', ' ajouté. D’autres ? Ou dites suivant.'), true); return; }
+          setCompanionState('captured'); listAck(got); return; }
         if (/\b(clear|erase|delete|wipe|empty|start over|efface|supprime)\b/.test(low) && /\b(all|everything|them|list|answer|box|tout)\b/.test(low)) { condSet([]); renderList(); applyLang(); say(L2('Cleared. Say your conditions, or say none.', 'Effacé. Dites vos problèmes de santé, ou dites aucun.'), true); return; }
         const rm = /^(remove|delete|take off|take out|not|enlève|retire|supprime)\s+(.+)$/.exec(low);
         if (rm) { const l = condList(), i = l.findIndex((x) => sugLc(x).includes(sugLc(rm[2])) || sugLc(rm[2]).includes(sugLc(x))); if (i >= 0) { const g = l.splice(i, 1)[0]; condSet(l); renderList(); applyLang(); say(g + L2(' removed.', ' retiré.'), true); return; } }
@@ -9494,8 +9494,18 @@
         const parts = String(t).replace(/^(add|ajoute)\s+/i, '').split(/[,.;]\s|[,;\n]|\band\b|\bet\b|\bplus\b/i).map((x) => x.trim()).filter(Boolean);
         if (!parts.length || !(asked || parts.every(known))) return hC.apply(this, arguments);
         const got = condAdd(parts.join(', ')); if (!got.length) return hC.apply(this, arguments);
-        renderList(); applyLang(); setCompanionState('captured'); say(got.join(L2(' and ', ' et ')) + L2(' added. Any others? Or say next.', ' ajouté. D’autres ? Ou dites suivant.'), true);
+        renderList(); applyLang(); setCompanionState('captured'); listAck(got);
       }; }
+    // Saying several conditions in a row (Rama, 28 Nov: "so slow, and the last one did not go in"): on iPhone Reid's
+    // spoken "…added. Any others?" switched the microphone off, so the next one said during it was lost. On iPhone the
+    // list now just ticks and shows what was added, and keeps listening; elsewhere Reid still says it (he can be talked over).
+    function listAck(got) {
+      if (!IOS_HALF) { say(got.join(L2(' and ', ' et ')) + L2(' added. Any others? Or say next.', ' ajouté. D’autres ? Ou dites suivant.'), true); return; }
+      showToast('✓ ' + got.join(', ') + L2(' added. Say another, or say next.', ' ajouté. Dites-en un autre, ou dites suivant.'));
+      try { ensureCtx(); const c = sharedCtx; if (c) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.18, c.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.18); o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.2); } } catch (e) { /* no tick */ }
+    }
+    // short items: stop waiting sooner after they finish speaking
+    { const rcs = renderCurrentStep; renderCurrentStep = function () { const r = rcs.apply(this, arguments); const st = steps[currentIndex]; CanadaRec.quick = !!st && st.mode === 'condlist'; return r; }; }
     if (typeof SPEAK === 'object') SPEAK.condlist = () => condList().length ? L2('You have: ', 'Vous avez : ') + condList().join(', ') + L2('. Any others? Or say next.', '. D’autres ? Ou dites suivant.') : L2('Do you have other health conditions? Say them, or say none.', 'Avez-vous d’autres problèmes de santé ? Dites-les, ou dites aucun.');
     if (typeof EXPLAIN === 'object' && typeof SPEAK === 'object') EXPLAIN.condlist = () => L2('Add each health condition you have. Type it, tap a suggestion, or say it. Tap the cross to remove one. If you have none, tap I don’t have any.', 'Ajoutez chaque problème de santé. Écrivez-le, touchez une suggestion, ou dites-le. Touchez la croix pour en retirer un. Si vous n’en avez pas, touchez Je n’en ai pas.');
     // the iPhone keyboard's microphone types straight into a box; a dictated "clear everything" clears the answer instead of being kept
@@ -11101,6 +11111,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=77933934"></script>
+<script src="/prep/ai/alt.js?v=97553114"></script>
 </body>
 </html>
