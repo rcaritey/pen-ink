@@ -62,6 +62,10 @@
       "dest": "/prep/ai/index.html"
     },
     {
+      "src": "/[Rr][Ee][Ii][Dd]3/?",
+      "dest": "/prep/simple/index.html"
+    },
+    {
       "src": "/[Tt]alktest/?",
       "dest": "/prep/duplex/index.html"
     },
