@@ -5642,15 +5642,15 @@
       fsSheet.innerHTML = `<div class="w-full bg-[#FAF7F0] rounded-t-[32px] p-5 flex flex-col gap-3 border-t-2 border-[#1E2634]">
           <h2 class="text-xl font-extrabold text-[#1E2634]">${L2('Make WellHeard full screen', 'Mettre WellHeard en plein écran')}</h2>
           <p class="text-[15px] font-bold text-[#425268] leading-snug">${L2('Bigger, with no Safari bars. You do this once; then open WellHeard from its icon.', 'Plus grand, sans les barres de Safari. Une seule fois ; ensuite ouvrez WellHeard avec son icône.')}</p>
-          ${step(1, '⋯', L2('At the bottom of Safari, tap ⋯ (or ≡) beside the web address.', 'En bas de Safari, touchez ⋯ (ou ≡) à côté de l’adresse.'))}
-          ${step(2, SHARE_SVG, L2('Tap Share.', 'Touchez Partager.'))}
+          ${step(1, '≡', L2('At the bottom of Safari, tap ≡ on the left side of the web address. (Older iPhones: tap the Share button at the bottom and skip to step 3.)', 'En bas de Safari, touchez ≡ à gauche de l’adresse. (iPhone plus ancien : touchez le bouton Partager en bas et passez à l’étape 3.)'))}
+          ${step(2, SHARE_SVG, L2('Tap Share. If you don’t see it, tap More first.', 'Touchez Partager. Si vous ne le voyez pas, touchez d’abord Plus.'))}
           ${step(3, ADD_SVG, L2('Tap Add to Home Screen, then Add.', 'Touchez Sur l’écran d’accueil, puis Ajouter.'))}
           ${step(4, '<img src="/prep/apple-touch-icon.png" alt="" class="w-9 h-9 rounded-lg">', L2('Close Safari and tap the new WellHeard icon.', 'Fermez Safari et touchez la nouvelle icône WellHeard.'))}
           <p class="text-[13px] font-bold text-[#425268]">${L2('The icon starts fresh: answers typed here stay in Safari.', 'L’icône repart à zéro : les réponses écrites ici restent dans Safari.')}</p>
           <button type="button" data-f="ok" class="tactile-btn w-full min-h-[56px] rounded-2xl bg-[#1E2634] text-white font-extrabold text-base">${L2('OK, I’ll do it', 'D’accord')}</button>
           <button type="button" data-f="later" class="tactile-btn w-full min-h-[48px] rounded-2xl bg-[#F0EBE1] border border-[#D6CFC0] text-[#1E2634] font-extrabold text-sm">${L2('Not now', 'Pas maintenant')}</button></div>`;
       fsSheet.classList.remove('hidden'); applyLang();
-      say(L2('To make WellHeard full screen: at the bottom of Safari, tap the three dots beside the web address. Tap Share. Tap Add to Home Screen, then Add. Then open WellHeard from its new icon.', 'Pour le plein écran : en bas de Safari, touchez les trois points à côté de l’adresse. Touchez Partager, puis Sur l’écran d’accueil, puis Ajouter. Ensuite, ouvrez WellHeard avec sa nouvelle icône.'));
+      say(L2('To make WellHeard full screen: at the bottom of Safari, tap the menu button with three lines, on the left side of the web address. Tap Share. Tap Add to Home Screen, then Add. Then open WellHeard from its new icon.', 'Pour le plein écran : en bas de Safari, touchez le bouton menu à trois lignes, à gauche de l’adresse. Touchez Partager, puis Sur l’écran d’accueil, puis Ajouter. Ensuite, ouvrez WellHeard avec sa nouvelle icône.'));
     }
     fsSheet.addEventListener('click', (e) => { if (e.target.closest('[data-f]') || e.target === fsSheet) { fsSheet.classList.add('hidden'); hush(true); sessionStorage.setItem('wh-fs', '1'); } });
     const fsPick = document.getElementById('fsPick');
@@ -9039,7 +9039,7 @@
       const said = [];
       const add = (x) => { if (typeof x === 'string' && x.trim()) said.push(x); else if (typeof x === 'function') { try { add(x()); } catch (e) { /* needs a live screen */ } } };
       ['Welcome! My name is Reid, your AI appointment helper.', 'Welcome! My name is Lilly, your AI appointment helper.', 'Shall I read this page to you?', 'When you’re ready, tap Get started.',
-        'To make WellHeard full screen: at the bottom of Safari, tap the three dots beside the web address. Tap Share. Tap Add to Home Screen, then Add. Then open WellHeard from its new icon.'].forEach(add);
+        'To make WellHeard full screen: at the bottom of Safari, tap the menu button with three lines, on the left side of the web address. Tap Share. Tap Add to Home Screen, then Add. Then open WellHeard from its new icon.'].forEach(add);
       const land = document.getElementById('screenLanding'); if (land) add(land.textContent.replace(/\s+/g, ' '));
       steps.filter((x) => ['landing', 'setup', 'helperpick', 'consent'].includes(x.mode)).forEach((x) => { add(x.question); add(x.helperText); if (typeof SPEAK === 'object') add(SPEAK[x.id]); if (typeof EXPLAIN === 'object') add(EXPLAIN[x.id]); });
       ['Which language?', 'Which text size?', 'Who would you like to help you? Tap the helper you prefer.', 'Should I read the questions aloud, yes or no?'].forEach(add);
@@ -11131,6 +11131,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=63350087"></script>
+<script src="/prep/ai/alt.js?v=80842286"></script>
 </body>
 </html>

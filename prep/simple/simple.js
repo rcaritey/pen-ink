@@ -30,7 +30,7 @@
 
   // hide hands-free and "listen" switches in the helper's menu and the side menu
   const css = document.createElement('style');
-  css.textContent = '[data-r="handsfree"],[data-r="listen"],[data-s="listen"],[data-s="talkmode"]{display:none!important}'
+  css.textContent = '#reidPill:not(.r3-show){display:none!important}#r3SayRow{width:100%;padding:0 0 10px}[data-r="handsfree"],[data-r="listen"],[data-s="listen"],[data-s="talkmode"]{display:none!important}'
     + '#speakToggleBtn{min-height:64px!important}#speakToggleBtn.r3-rec{animation:r3p 1.6s ease-in-out infinite}'
     + '@keyframes r3p{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.35)}50%{box-shadow:0 0 0 8px rgba(220,38,38,0)}}'
     + '.r3-bars{display:flex;align-items:center;gap:3px;height:24px}.r3-bars i{display:block;width:5px;border-radius:3px;background:#DC2626;height:4px;transition:height .08s}'
@@ -49,7 +49,8 @@
     if (!btn || !badge || !label) return;
     const k = R ? 'rec' : busy ? 'busy' : 'idle';
     const pill = document.getElementById('reidPill');   // the little label under the helper: only "Recording", never "Listening"
-    if (pill) { pill.hidden = k !== 'rec'; if (k === 'rec') { pill.style.background = '#DC2626'; pill.textContent = T('Recording', 'Enregistre'); } }
+    if (pill) { pill.classList.toggle('r3-show', k === 'rec'); pill.hidden = k !== 'rec'; if (k === 'rec') { pill.style.background = '#DC2626'; pill.textContent = T('Recording', 'Enregistre'); } }
+    placeRow();
     if (btn.dataset.r3 === k && k !== 'rec') return; btn.dataset.r3 = k;
     const look = {
       idle: { bg: '#F0EBE1', bd: '#D6CFC0', badge: '#3B5E42', icon: MIC, color: '#1E2634', t: T('Tap to say your answer', 'Touchez pour dire votre réponse'), sub: T('Take your time. Tap again when you’re done.', 'Prenez votre temps. Touchez de nouveau quand vous avez fini.') },
@@ -68,14 +69,47 @@
       else { if (wave.querySelector('.r3-bars')) wave.innerHTML = ''; }
     }
   }
+  // Screens with boxes and buttons instead of one answer box (age and height, conditions, medicines, appointment):
+  // the same "tap to say it" button sits above Back / Next, and the clip is handed to the screen's own understanding
+  // of spoken answers ("I'm 82, male, five foot ten, 170 pounds" fills the boxes). Rama, 29 Nov.
+  const SAY_MODES = new Set(['about', 'condlist', 'meds', 'apptForm', 'allergies']);
+  function formScreen() { const st = steps[currentIndex]; return !!(st && SAY_MODES.has(st.mode)); }
+  function placeRow() {
+    let row = document.getElementById('r3SayRow');
+    const foot = document.querySelector('#appContainer footer') || document.querySelector('footer');
+    if (!row && foot) {
+      row = document.createElement('div'); row.id = 'r3SayRow';
+      row.innerHTML = '<button type="button" id="r3SayBtn" class="tactile-btn w-full min-h-[60px] px-4 rounded-[18px] border-2 flex items-center gap-3 text-left"><span id="r3SayBadge" class="w-10 h-10 rounded-full text-white flex items-center justify-center shrink-0 font-extrabold"></span><span id="r3SayLabel" class="flex flex-col items-start leading-tight min-w-0"></span><span id="r3SayWave" class="ml-auto"></span></button>';
+      foot.parentNode.insertBefore(row, foot);
+      // act on the touch itself: leaving a number box re-draws the screen, which can move this button before the tap ends
+      const sb = row.querySelector('button'); let downAt = 0;
+      sb.addEventListener('pointerdown', (e) => { if (e.button > 0) return; downAt = Date.now(); e.preventDefault(); toggleListening(); });
+      sb.addEventListener('click', (e) => { if (Date.now() - downAt < 1500) return; toggleListening(); });   // keyboard and screen readers
+    }
+    if (!row) return;
+    const show = formScreen() && !(steps[currentIndex].mode === 'meds' && typeof medDraft === 'object' && medDraft && medDraft.stage === 'sched');
+    row.style.display = show ? '' : 'none';
+    if (!show) return;
+    const k = R ? 'rec' : busy ? 'busy' : 'idle', b = row.querySelector('button');
+    const L = { idle: ['#F0EBE1', '#D6CFC0', '#3B5E42', MIC, '#1E2634', T('Tap to say it instead', 'Touchez pour le dire'), T('For example: “82, male, 5 foot 10, 170 pounds”', 'Par exemple : « 82 ans, homme, 1 m 78, 77 kilos »')],
+      rec: ['#FEE2E2', '#DC2626', '#DC2626', STOP, '#991B1B', T('Recording', 'Enregistrement') + ' ' + clock(R ? R.secs : 0), T('Tap here when you’re done', 'Touchez ici quand vous avez fini')],
+      busy: ['#F0EBE1', '#D6CFC0', '#5D6B7E', '…', '#425268', T('Writing it down…', 'J’écris…'), T('One moment', 'Un instant')] }[k];
+    const ex = { condlist: T('For example: “Parkinson’s, high blood pressure”', 'Par exemple : « Parkinson, hypertension »'), meds: T('Say the medicine names', 'Dites le nom des médicaments'), allergies: T('Say your allergies', 'Dites vos allergies'), apptForm: T('Who it’s with, where, and when', 'Avec qui, où et quand') }[steps[currentIndex].mode];
+    b.style.background = L[0]; b.style.borderColor = L[1]; b.disabled = k === 'busy';
+    const bd = document.getElementById('r3SayBadge'); bd.style.background = L[2]; bd.innerHTML = L[3];
+    const lb = document.getElementById('r3SayLabel'); lb.style.color = L[4];
+    lb.innerHTML = `<span class="font-extrabold text-[17px]">${L[5]}</span><span class="text-[13.5px] font-semibold opacity-90">${k === 'idle' && ex ? ex : L[6]}</span>`;
+    b.setAttribute('aria-label', L[5]); b.classList.toggle('r3-rec', k === 'rec'); b.setAttribute('aria-pressed', String(k === 'rec'));
+    const wv = document.getElementById('r3SayWave'); if (k === 'rec') { if (!wv.querySelector('.r3-bars')) wv.innerHTML = '<span class="r3-bars"><i></i><i></i><i></i><i></i><i></i></span>'; } else wv.innerHTML = '';
+  }
   syncVoiceBarVisuals = paint;
   window.vbState = paint;   // the main app repaints the bar every 200 ms; it now shows this version's states
   toggleListening = function () { if (busy) return; if (R) finish(); else begin(); };
 
   function level(rms) {
-    const wave = document.getElementById('voiceWave'); if (!wave) return;
-    const bars = wave.querySelectorAll('.r3-bars i'), v = Math.min(1, rms * 14);
-    bars.forEach((b, i) => { const f = [0.55, 0.8, 1, 0.8, 0.55][i]; b.style.height = Math.max(4, Math.round(24 * v * f)) + 'px'; });
+    const bars = document.querySelectorAll('#voiceWave .r3-bars i, #r3SayWave .r3-bars i'); if (!bars.length) return;
+    const all = bars, v = Math.min(1, rms * 14);
+    all.forEach((b, i) => { const f = [0.55, 0.8, 1, 0.8, 0.55][i % 5]; b.style.height = Math.max(4, Math.round(24 * v * f)) + 'px'; });
   }
 
   // after agreeing on the privacy page, Next returns to the screen they came from (Rama, 29 Nov)
@@ -89,6 +123,24 @@
       }
       if (st && st.mode !== 'consent') backTo = null;
       return gn.apply(this, arguments);
+    }; }
+
+  // ---------- 3. reading aloud: play through the main speaker, and report problems ----------
+  // An iPhone left in "record" mode plays the helper's voice quietly through the earpiece, and in its default mode the
+  // silent switch mutes it. Before every spoken line, outside a recording, switch the sound to plain playback.
+  { const s0 = say; let told = false;
+    say = function (text) {
+      if (!R && !isRecording) { try { CanadaRec.session('playback'); } catch (e) { /* older Safari */ } }
+      if (!told && text && readAloud) { told = true;
+        let sess = ''; try { sess = navigator.audioSession ? navigator.audioSession.type : 'none'; } catch (e) { /* none */ }
+        const c = CanadaRec.sharedCtx && CanadaRec.sharedCtx();
+        diag('say first ctx=' + (c ? c.state : 'none') + ' session=' + sess + ' input=' + inputPreference + ' agreed=' + !!(consent && consent.choice === 'yes'), null, 0); }
+      return s0.apply(this, arguments);
+    }; }
+  { const f0 = window.fetch; window.fetch = function (u, o) {
+      const p = f0.apply(this, arguments);
+      if (/^\/api\/tts/.test(String(u))) p.then((r) => { if (!r.ok) diag('tts ' + r.status, null, 0); }, (e) => diag('tts fail ' + String(e && e.message || e).slice(0, 80), null, 0));
+      return p;
     }; }
 
   async function begin() {
@@ -155,6 +207,14 @@
       const text = parts.join(' ').replace(/\s+/g, ' ').trim();
       if (steps[currentIndex] !== step) return;   // they moved on while it was being written
       if (!text) { showToast(T('I couldn’t make out any words. Tap the microphone and try again, a little closer.', 'Je n’ai pas compris de mots. Touchez le micro et réessayez, un peu plus près.')); return; }
+      if (step && SAY_MODES.has(step.mode)) {
+        const low = text.toLowerCase().replace(/[.!,?]/g, '').trim();
+        if (/^(next|back|go back|suivant|retour|done|ok|okay)$/.test(low)) { showToast(T('Tap Next when you’re ready.', 'Touchez Suivant quand vous êtes prêt.')); return; }
+        try { heard(text); } catch (e) { console.warn('screen could not take it', e); }
+        try { setCompanionState('captured'); } catch (e) { /* no helper */ }
+        const said = text.replace(/[.!?]+$/, ''); showToast(T('I heard: “' + said + '”. Check the screen, fix anything, then tap Next.', 'J’ai entendu : « ' + said + ' ». Vérifiez l’écran, corrigez si besoin, puis touchez Suivant.'));
+        return;
+      }
       const box = document.getElementById('answerInput');
       if (box) {
         const had = box.value.trim(); box.value = had ? had + (/[.!?]$/.test(had) ? ' ' : '. ') + text : text;
