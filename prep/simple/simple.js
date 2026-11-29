@@ -30,7 +30,7 @@
 
   // hide hands-free and "listen" switches in the helper's menu and the side menu
   const css = document.createElement('style');
-  css.textContent = '#reidPill:not(.r3-show){display:none!important}#r3SayRow{width:100%;padding:0 0 10px}[data-r="handsfree"],[data-r="listen"],[data-s="listen"],[data-s="talkmode"]{display:none!important}'
+  css.textContent = '#reidPill:not(.r3-show){display:none!important}#r3SayRow{width:100%;padding:0 0 8px;flex-shrink:0}[data-r="handsfree"],[data-r="listen"],[data-s="listen"],[data-s="talkmode"]{display:none!important}'
     + '#speakToggleBtn{min-height:64px!important}#speakToggleBtn.r3-rec{animation:r3p 1.6s ease-in-out infinite}'
     + '@keyframes r3p{0%,100%{box-shadow:0 0 0 0 rgba(220,38,38,.35)}50%{box-shadow:0 0 0 8px rgba(220,38,38,0)}}'
     + '.r3-bars{display:flex;align-items:center;gap:3px;height:24px}.r3-bars i{display:block;width:5px;border-radius:3px;background:#DC2626;height:4px;transition:height .08s}'
@@ -79,7 +79,7 @@
     const foot = document.querySelector('#appContainer footer') || document.querySelector('footer');
     if (!row && foot) {
       row = document.createElement('div'); row.id = 'r3SayRow';
-      row.innerHTML = '<button type="button" id="r3SayBtn" class="tactile-btn w-full min-h-[60px] px-4 rounded-[18px] border-2 flex items-center gap-3 text-left"><span id="r3SayBadge" class="w-10 h-10 rounded-full text-white flex items-center justify-center shrink-0 font-extrabold"></span><span id="r3SayLabel" class="flex flex-col items-start leading-tight min-w-0"></span><span id="r3SayWave" class="ml-auto"></span></button>';
+      row.innerHTML = '<button type="button" id="r3SayBtn" class="tactile-btn w-full min-h-[52px] px-3 rounded-[18px] border-2 flex items-center gap-3 text-left"><span id="r3SayBadge" class="w-9 h-9 rounded-full text-white flex items-center justify-center shrink-0 font-extrabold"></span><span id="r3SayLabel" class="flex flex-col items-start leading-tight min-w-0"></span><span id="r3SayWave" class="ml-auto"></span></button>';
       foot.parentNode.insertBefore(row, foot);
       // act on the touch itself: leaving a number box re-draws the screen, which can move this button before the tap ends
       const sb = row.querySelector('button'); let downAt = 0;
@@ -88,7 +88,8 @@
     }
     if (!row) return;
     const show = formScreen() && !(steps[currentIndex].mode === 'meds' && typeof medDraft === 'object' && medDraft && medDraft.stage === 'sched');
-    row.style.display = show ? '' : 'none';
+    const want = show ? '' : 'none';
+    if (row.style.display !== want) { row.style.display = want; clearTimeout(window.__whFitT); window.__whFitT = setTimeout(() => { if (typeof sizeApp === 'function') sizeApp(); }, 0); }
     if (!show) return;
     const k = R ? 'rec' : busy ? 'busy' : 'idle', b = row.querySelector('button');
     const L = { idle: ['#F0EBE1', '#D6CFC0', '#3B5E42', MIC, '#1E2634', T('Tap to say it instead', 'Touchez pour le dire'), T('For example: “82, male, 5 foot 10, 170 pounds”', 'Par exemple : « 82 ans, homme, 1 m 78, 77 kilos »')],
@@ -98,7 +99,9 @@
     b.style.background = L[0]; b.style.borderColor = L[1]; b.disabled = k === 'busy';
     const bd = document.getElementById('r3SayBadge'); bd.style.background = L[2]; bd.innerHTML = L[3];
     const lb = document.getElementById('r3SayLabel'); lb.style.color = L[4];
-    lb.innerHTML = `<span class="font-extrabold text-[17px]">${L[5]}</span><span class="text-[13.5px] font-semibold opacity-90">${k === 'idle' && ex ? ex : L[6]}</span>`;
+    // one line, so Back and Next always fit below it (Rama, 29 Nov: they were pushed off the screen); the example is read out by Explain
+    lb.innerHTML = `<span class="font-extrabold text-[17px] leading-tight">${k === 'idle' ? T('Tap to say it', 'Touchez pour le dire') : k === 'rec' ? L[5] + ' · ' + T('tap when done', 'touchez à la fin') : L[5]}</span>`;
+    b.title = k === 'idle' && ex ? ex : L[6];
     b.setAttribute('aria-label', L[5]); b.classList.toggle('r3-rec', k === 'rec'); b.setAttribute('aria-pressed', String(k === 'rec'));
     const wv = document.getElementById('r3SayWave'); if (k === 'rec') { if (!wv.querySelector('.r3-bars')) wv.innerHTML = '<span class="r3-bars"><i></i><i></i><i></i><i></i><i></i></span>'; } else wv.innerHTML = '';
   }
