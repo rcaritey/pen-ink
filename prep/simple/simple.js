@@ -159,11 +159,15 @@
       CanadaRec.session('play-and-record');
       const stream = await CanadaRec.getMic();
       if (R !== clip) return;   // tapped stop while the "Allow" box was up
+      // count as a user of the shared microphone, so other parts of the app don't close it mid-answer (Rama, 29 Nov:
+      // the recording stopped while he paused)
+      CanadaRec._micUsers = (CanadaRec._micUsers || 0) + 1; clip.shared = true;
+      stream.getAudioTracks().forEach((t) => t.addEventListener('ended', () => { if (R === clip) cutOff(); }));
       const ctx = (CanadaRec.sharedCtx && CanadaRec.sharedCtx()) || new (window.AudioContext || window.webkitAudioContext)();
       if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 1500))]);
       clip.rate = ctx.sampleRate; clip.ctx = ctx;
       const src = ctx.createMediaStreamSource(stream); let node = null;
-      const take = (f) => { const c = new Float32Array(f); clip.blocks.push(c); let s = 0; for (let i = 0; i < c.length; i += 4) s += c[i] * c[i]; level(Math.sqrt(s / (c.length / 4))); };
+      const take = (f) => { clip.lastBlock = Date.now(); const c = new Float32Array(f); clip.blocks.push(c); let s = 0; for (let i = 0; i < c.length; i += 4) s += c[i] * c[i]; level(Math.sqrt(s / (c.length / 4))); };
       if (ctx.audioWorklet && window.AudioWorkletNode) {
         try { await CanadaRec.loadWorklet(ctx); node = new AudioWorkletNode(ctx, 'wh-listen', { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 }); node.port.onmessage = (ev) => take(ev.data); } catch (e) { node = null; }
       }
@@ -173,6 +177,7 @@
       const t0 = Date.now();
       clip.timer = setInterval(() => {
         clip.secs = Math.floor((Date.now() - t0) / 1000); paint();
+        if (Date.now() - (clip.lastBlock || t0) > 2500) { cutOff(); return; }   // no sound at all coming in: the phone took the microphone away
         if (clip.secs >= MAX_S) { showToast(T('That’s 5 minutes — I’ll write down what you said.', 'Ça fait 5 minutes — j’écris ce que vous avez dit.')); finish(); }
       }, 500);
       try { setCompanionState('listening'); } catch (e) { /* no helper */ }
@@ -190,11 +195,18 @@
     clearInterval(clip.timer);
     try { if (clip.node) { if (clip.node.port) clip.node.port.onmessage = null; clip.node.onaudioprocess = null; clip.node.disconnect(); } if (clip.src) clip.src.disconnect(); } catch (e) { /* gone */ }
     clip.node = clip.src = null;
-    try { if (!CanadaRec.keepMic && !isRecording) CanadaRec.closeMic(); } catch (e) { /* none */ }
+    if (clip.shared) { clip.shared = false; CanadaRec._micUsers = Math.max(0, (CanadaRec._micUsers || 0) - 1); }
+    try { if (!CanadaRec.keepMic && !isRecording && !CanadaRec._micUsers) CanadaRec.closeMic(); } catch (e) { /* none */ }
     level(0);
   }
 
-  async function finish() {
+  // the microphone stopped by itself: keep what was said, and say so plainly
+  function cutOff() {
+    if (!R) return;
+    showToast(T('The microphone stopped by itself. I’ll write down what I heard — tap the microphone again to add more.', 'Le micro s’est arrêté tout seul. J’écris ce que j’ai entendu — touchez de nouveau le micro pour ajouter.'));
+    diag('mic cut off', R, 0); finish(true);
+  }
+  async function finish(cut) {
     const clip = R; if (!clip) return; R = null; release(clip);
     try { setCompanionState('paused'); } catch (e) { /* no helper */ }
     let n = 0; clip.blocks.forEach((b) => { n += b.length; });
@@ -210,9 +222,13 @@
       if (step && SAY_MODES.has(step.mode)) {
         const low = text.toLowerCase().replace(/[.!,?]/g, '').trim();
         if (/^(next|back|go back|suivant|retour|done|ok|okay)$/.test(low)) { showToast(T('Tap Next when you’re ready.', 'Touchez Suivant quand vous êtes prêt.')); return; }
-        try { heard(text); } catch (e) { console.warn('screen could not take it', e); }
+        let say = text;
+        if (step.mode === 'condlist') {   // said on the conditions screen = a list of conditions: drop "uh", "um", "and so" and add each one
+          say = 'add ' + text.replace(/\b(uh+|um+|er+|erm|hmm+|you know|like|so|euh|bon)\b[,.]?/gi, ' ').replace(/\s*[.;]\s*/g, ', ').replace(/(,\s*)+/g, ', ').replace(/^[\s,]+|[\s,]+$/g, '').replace(/\s+/g, ' ');
+        }
+        try { heard(say); } catch (e) { console.warn('screen could not take it', e); }
         try { setCompanionState('captured'); } catch (e) { /* no helper */ }
-        const said = text.replace(/[.!?]+$/, ''); showToast(T('I heard: “' + said + '”. Check the screen, fix anything, then tap Next.', 'J’ai entendu : « ' + said + ' ». Vérifiez l’écran, corrigez si besoin, puis touchez Suivant.'));
+        const said = text.replace(/[.!?]+$/, ''); if (!cut) showToast(T('I heard: “' + said + '”. Check the screen, fix anything, then tap Next.', 'J’ai entendu : « ' + said + ' ». Vérifiez l’écran, corrigez si besoin, puis touchez Suivant.'));
         return;
       }
       const box = document.getElementById('answerInput');
@@ -223,7 +239,7 @@
       }
       try { whConvo('Patient', text); } catch (e) { /* log only */ }
       try { setCompanionState('captured'); } catch (e) { /* no helper */ }
-      showToast(T('Here’s what I wrote. Fix anything you like, then tap Next.', 'Voici ce que j’ai écrit. Corrigez si besoin, puis touchez Suivant.'));
+      if (!cut) showToast(T('Here’s what I wrote. Fix anything you like, then tap Next.', 'Voici ce que j’ai écrit. Corrigez si besoin, puis touchez Suivant.'));
     } catch (err) {
       console.warn('Writing it down', err);
       diag('stt-fail ' + String(err && (err.message || err.name) || err).slice(0, 120), clip, n);

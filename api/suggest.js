@@ -447,7 +447,7 @@ async function askClaude(system, user, schema, maxTokens, model) {
     },
     body: JSON.stringify({
       model: model || MODEL,
-      max_tokens: maxTokens,
+      max_tokens: Math.max(maxTokens, 12000),   // the model thinks before answering: small limits ran out during the thinking (29 Nov logs)
       inference_geo: 'us',
       system: system + '\n\nPrivacy tags: [name] stands for the patient and tags like [P1] stand for other people or contact details. Copy these tags exactly as written wherever you refer to them; never guess, expand or translate them.',
       messages: [{ role: 'user', content: user }],
