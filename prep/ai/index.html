@@ -5994,6 +5994,19 @@
       }
       // "delete those, they're wrong", "remove the sertraline", "take off the last one": an instruction, never a medicine name (Rama, 27 Nov)
       if (/^(undo|bring (them|it) back|put (them|it) back|annule)\b/.test(low) && window.__medUndo) { medsList = window.__medUndo; window.__medUndo = null; syncMeds(); medDraft = blankMed(); medDraft.stage = medsList.length ? 'list' : 'name'; renderList(); applyLang(); say(L2('Put back.', 'Remis.'), true); return true; }
+      // "clear", "clear screen", "erase that": clear the name being typed or heard, not the saved medicines (Rama, 29 Nov:
+      // it answered "there are no medicines on the list yet" with "Hello" still in the box)
+      { const bare = low.replace(/[.!,?]/g, ' ').replace(/\s+/g, ' ').trim();
+        const inp = document.getElementById('medInput'), typed = (inp && inp.value.trim()) || d.name || d.heard;
+        if (/^((?:clear|erase|delete|efface[rz]?)(?: the)?(?: screen| page| box| it| that| this| name| word| text)?[ ,.]*)+$/.test(bare)
+          || (typed && d.stage === 'name' && /\b(clear|erase|efface[rz]?)\b/.test(bare) && /\b(screen|page|box|it|that|this|text|name|word|typed|écran|ça)\b/.test(bare) && !/\b(all|list|medicines|tous|toutes)\b/.test(bare))) {
+          if (typed && (d.stage === 'name' || d.stage === 'list')) {
+            medDraft = blankMed(); medDraft.stage = 'name'; if (inp) inp.value = '';
+            renderList(); applyLang(); const i2 = document.getElementById('medInput'); if (i2) i2.value = '';
+            say(L2('Cleared. Say or type a medicine.', 'Effacé. Dites ou écrivez un médicament.'), true); return true;
+          }
+          if (!typed && !medsList.length) { say(L2('Nothing to clear. Say or type a medicine.', 'Rien à effacer. Dites ou écrivez un médicament.'), true); return true; }
+        } }
       if (/\b(delete|remove|erase|clear|take (it |them |those |that )?(off|out)|get rid of|wrong|scratch|efface|supprime|enlève|retire)\b/.test(low)) {
         if (!medsList.length) { say(L2('There are no medicines on the list yet.', 'Il n’y a pas encore de médicament sur la liste.'), true); return true; }
         const before = medsList.slice(), hit = medsList.findIndex((m) => m && m.name && low.includes(String(m.name).toLowerCase().split(/\s+/)[0]));
