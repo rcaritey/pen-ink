@@ -695,6 +695,12 @@
   </style>
   <style>
     #appContainer { padding-top: max(1rem, env(safe-area-inset-top)); padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    /* Phones: the page starts right at the top of the screen. It was centred in a body taller than the visible screen,
+       which left an empty band above it and pushed the bottom down (Rama, 29 Nov). */
+    @media (max-width: 499px) {
+      body { justify-content: flex-start !important; background-color: #FAF7F0 !important; }
+      #appContainer { padding-top: max(0.5rem, env(safe-area-inset-top)); }
+    }
     #appContainer:not(.wide) #helpSettingsModal > div { padding-bottom: max(1.25rem, calc(env(safe-area-inset-bottom) + 0.75rem)); }   /* last button clear of the iPhone's home bar */
   </style>
   <style id="wideLayout">
@@ -10506,6 +10512,7 @@
     { const st = document.createElement('style'); st.textContent = `
       .vf { list-style: none; margin: 0; padding: 0; }
       .vf-h { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+      .vf-h { padding-top: 9px; padding-left: 3px; }   /* room for the number badges, which were cut off at the top (Rama, 29 Nov) */
       .vf-h .vf-s { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
       .vf-h .vf-t b { font-size: 12.5px; font-weight: 800; line-height: 1.2; color: #425268; display: block; }
       .vf-v { display: flex; flex-direction: column; gap: 8px; }
