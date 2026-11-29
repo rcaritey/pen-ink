@@ -79,6 +79,13 @@
   }
 
   async function begin() {
+    // nothing leaves the phone until the person agrees on the privacy page: say so before recording, not after
+    if (!(consent && consent.choice === 'yes')) {
+      showToast(T('To write down what you say, please agree on the privacy page first. Tap here to go there.', 'Pour écrire ce que vous dites, acceptez d’abord la page de confidentialité. Touchez ici pour y aller.'));
+      const tb = document.getElementById('toastBanner');
+      if (tb) { tb.style.pointerEvents = 'auto'; tb.onclick = () => { tb.onclick = null; tb.classList.add('hidden'); const i = steps.findIndex((x) => x.mode === 'consent'); if (i > -1) goTo(i); }; }
+      return;
+    }
     try { hush(false); } catch (e) { /* not talking */ }
     try { ensureCtx(); } catch (e) { /* no sound system */ }
     const clip = { blocks: [], secs: 0, rate: 16000, step: steps[currentIndex] };
