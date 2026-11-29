@@ -1,0 +1,10 @@
+{
+  "name": "WellHeard C",
+  "short_name": "WellHeard C",
+  "start_url": "/Reid3",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FAF7F0",
+  "theme_color": "#FAF7F0",
+  "icons": [{ "src": "/prep/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }]
+}

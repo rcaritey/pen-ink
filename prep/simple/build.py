@@ -12,6 +12,7 @@ shim = """<script>
 </script>"""
 out = src.replace('<head>', '<head>\n' + shim, 1)
 out = out.replace("indexedDB.open('wellheard-audio'", "indexedDB.open('wellheard-r3-audio'").replace("indexedDB.open('wellheard-papers'", "indexedDB.open('wellheard-r3-papers'")
+out = out.replace('/prep/new/manifest.webmanifest', '/prep/simple/manifest.webmanifest')   # the home-screen icon opens /Reid3, not /Reid
 out = re.sub(r'<title>(.*?)</title>', r'<title>\1 · Version C</title>', out, count=1)
 v = hashlib.md5(pathlib.Path('prep/simple/simple.js').read_bytes()).hexdigest()[:8]
 out = out.replace('</body>', f'<script src="/prep/simple/simple.js?v={v}"></script>\n</body>', 1)
