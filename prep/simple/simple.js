@@ -78,12 +78,25 @@
     bars.forEach((b, i) => { const f = [0.55, 0.8, 1, 0.8, 0.55][i]; b.style.height = Math.max(4, Math.round(24 * v * f)) + 'px'; });
   }
 
+  // after agreeing on the privacy page, Next returns to the screen they came from (Rama, 29 Nov)
+  let backTo = null;
+  { const gn = goNext; goNext = function () {
+      const st = steps[currentIndex];
+      if (backTo && st && st.mode === 'consent' && consent && consent.choice === 'yes') {
+        const i = steps.indexOf(backTo); backTo = null;
+        if (i > -1) { try { saveCurrentStepState(); } catch (e) { /* nothing to save */ } goTo(i);
+          showToast(T('Thank you. Now tap the microphone to say your answer.', 'Merci. Touchez maintenant le micro pour dire votre réponse.')); return; }
+      }
+      if (st && st.mode !== 'consent') backTo = null;
+      return gn.apply(this, arguments);
+    }; }
+
   async function begin() {
     // nothing leaves the phone until the person agrees on the privacy page: say so before recording, not after
     if (!(consent && consent.choice === 'yes')) {
       showToast(T('To write down what you say, please agree on the privacy page first. Tap here to go there.', 'Pour écrire ce que vous dites, acceptez d’abord la page de confidentialité. Touchez ici pour y aller.'));
       const tb = document.getElementById('toastBanner');
-      if (tb) { tb.style.pointerEvents = 'auto'; tb.onclick = () => { tb.onclick = null; tb.classList.add('hidden'); const i = steps.findIndex((x) => x.mode === 'consent'); if (i > -1) goTo(i); }; }
+      if (tb) { tb.style.pointerEvents = 'auto'; tb.onclick = () => { tb.onclick = null; tb.classList.add('hidden'); const i = steps.findIndex((x) => x.mode === 'consent'); if (i > -1) { backTo = steps[currentIndex]; goTo(i); } }; }
       return;
     }
     try { hush(false); } catch (e) { /* not talking */ }
