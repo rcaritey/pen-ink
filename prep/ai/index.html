@@ -3538,8 +3538,9 @@
     const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     // Talk over Reid on iPhone too (Rama, 28 Nov): the /talktest page showed an iPhone (iOS 18) keeps the microphone on and
     // hears the person clearly while Reid plays, with Reid still loud. So iPhones now listen while Reid talks, like computers.
-    // Add ?nodup to the address to go back to the old iPhone way (microphone off while Reid talks).
-    const IOS_HALF = IOS && /[?&]nodup\b/.test(location.search);
+    // Back to the old iPhone way by default (Rama, 28 Nov 19:22: hands-free did nothing after Allow on his iPhone).
+    // Add ?dup to the address to try talking over Reid on iPhone while that is worked out.
+    const IOS_HALF = IOS && !/[?&]dup\b/.test(location.search);
     let speakStart = 0, talkWords = new Set(), ducked = false, duckTimer = null, sayGen = 0, cutAt = 0;
     const vwords = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9' ]+/g, ' ').split(/\s+/).filter((w) => w.length > 1);
     CanadaRec.appTalking = () => (speaking && audioEl && !ducked ? (performance.now() - speakStart > 900 ? 2 : 1) : 0);
@@ -11096,6 +11097,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=9635668"></script>
+<script src="/prep/ai/alt.js?v=24869828"></script>
 </body>
 </html>
