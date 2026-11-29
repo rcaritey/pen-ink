@@ -10710,6 +10710,7 @@
       land.classList.toggle('lp-back', back);
       let hb = document.getElementById('landingBack');
       if (!hb) { hb = document.createElement('div'); hb.id = 'landingBack'; const ll = document.getElementById('landingLang'); if (ll) ll.after(hb); else return; }
+      document.getElementById('appContainer').classList.toggle('home-back', back);   // off again as soon as they leave the home, or Back/Next stay hidden (Rama, 29 Nov)
       hb.hidden = !back; if (!back) return;
       const rs = window.__resumeStep, ri = rs ? steps.indexOf(rs) : -1;
       const gr = homeGreet();
@@ -11131,6 +11132,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/simple/simple.js?v=3eaf1012"></script>
+<script src="/prep/simple/simple.js?v=5409da60"></script>
 </body>
 </html>

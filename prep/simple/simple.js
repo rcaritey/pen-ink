@@ -12,6 +12,10 @@
 
   // ---------- 1. switch off live listening everywhere ----------
   startRec = function () {};                       // nothing starts the live listener any more
+  // no asking for the microphone on the first tap anywhere: its "Allow" box swallowed that tap, so buttons like
+  // "Continue where you left off" needed a second tap (Rama, 29 Nov). The microphone is asked for only when they tap to record.
+  try { document.removeEventListener('pointerdown', warmMic, true); } catch (e) { /* not there */ }
+  warmMic = function () {};
   try { stopRec(); } catch (e) { /* not running */ }
   handsFree = function () { showToast(T('Tap the microphone, say your answer, then tap it again when you’re done.', 'Touchez le micro, dites votre réponse, puis touchez-le de nouveau quand vous avez fini.')); };
   { const sim = setInputMode; setInputMode = function () { const r = sim.apply(this, arguments); isListening = false; paint(); return r; }; }
