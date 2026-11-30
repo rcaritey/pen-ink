@@ -10309,6 +10309,16 @@
         li.dataset.q = q; li.classList.add('qa-li'); li.setAttribute('role', 'button'); li.tabIndex = 0;
         qaPaint(li, q);
       });
+      // say what the box means (Rama, 30 Nov: the ticks read as "important"). ★ = must ask; ✓ = answered, by a tap or,
+      // after the visit, by Reid from the recording.
+      box.querySelectorAll('ol, ul').forEach((list) => {
+        if (!list.querySelector('li.qa-li') || (list.previousElementSibling && list.previousElementSibling.classList.contains('qa-key'))) return;
+        const k = document.createElement('p'); k.className = 'qa-key';
+        k.style.cssText = 'margin:2px 0 8px;font-size:.9em;font-weight:700;color:#3B5E42';
+        k.textContent = L2('Tap a question to tick it ✓ once it’s answered. After the visit, ' + helperName() + ' ticks the ones the recording shows were answered.',
+          'Touchez une question pour la cocher ✓ une fois répondue. Après la visite, ' + helperName() + ' coche celles qui ont eu une réponse dans l’enregistrement.');
+        list.before(k);
+      });
     }
     { const spQ = showPage; showPage = function () { const r = spQ.apply(this, arguments); try { qaDecorate(); } catch (e) { console.warn('Question ticks', e); } return r; }; }
     const qaTap = (li) => {
