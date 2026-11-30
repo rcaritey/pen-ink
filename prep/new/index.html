@@ -4259,6 +4259,11 @@
       if (isRecording) {
         stopRec();
         const go = () => {
+          // a fresh microphone every time the visit recording starts or restarts (Rama, 30 Nov: on iPhone it stopped
+          // almost at once). The one the helper opened earlier can be left silent after her voice switches the phone to
+          // speaker mode, and the recorder was reusing it.
+          try { if (!CanadaRec._micUsers) CanadaRec.closeMic(); CanadaRec.session('play-and-record'); } catch (e) { /* older browser */ }
+          try { const c = CanadaRec.sharedCtx && CanadaRec.sharedCtx(); if (c && c.state !== 'running') c.resume(); } catch (e) { /* needs a tap */ }
           recRec = new CanadaRec(); recRec.lang = lang === 'fr' ? 'fr-CA' : 'en-CA';
           recRec.onresult = (e) => { const r = e.results[e.results.length - 1]; const t = (r && r[0] && r[0].transcript || '').trim(); if (t) { transcript += (transcript ? '\n' : '') + t; if (r.audio) clipDB.put(transcript.split('\n').length, r.audio); saveAll(); } };
           recRec.onend = () => { recRec = null; if (isRecording) setTimeout(go, 200); };
@@ -8751,6 +8756,7 @@
         const dead = !r || !tracks.length || tracks.some((t) => t.readyState === 'ended' || t.muted) || (r._beat && performance.now() - r._beat > 3000);
         if (dead) {
           if (r) { r.onend = null; try { r.stop(); } catch (e) { /* stopped */ } }
+          try { CanadaRec._micUsers = 0; CanadaRec.closeMic(); } catch (e) { /* none open */ }   // never reuse the dead microphone
           recRec = null; if (window.__recGo) window.__recGo();
         }
       }, 800);
