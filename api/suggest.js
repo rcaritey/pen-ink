@@ -13,6 +13,22 @@ import { CLINICAL_GUIDE } from './_guide.js';
 import { LANGS } from './_langs.js';
 import { fromWellHeard, limited } from './_guard.js';
 
+/**
+ * The parts of Vercel's request this function reads. `body` is whatever the page sent: untrusted until checked.
+ * @typedef {import('node:http').IncomingMessage & { body?: unknown }} Req
+ */
+/**
+ * Vercel's response helpers on top of Node's response.
+ * @typedef {import('node:http').ServerResponse & { status: (code: number) => Res, json: (body: unknown) => Res }} Res
+ */
+/**
+ * The request body: untrusted JSON from the page. Every field is unknown and checked before use, except `mode`,
+ * which is only compared against the list of known modes (anything else falls back to 'suggest').
+ * @typedef {Record<string, unknown> & { mode: string }} Body
+ */
+/** @typedef {keyof typeof LANGS} LangCode  a language WellHeard supports, such as 'en' or 'fr' */
+/** @typedef {{ code?: string, name?: string }} ErrorShape  the fields read from a caught error */
+
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 // Model IDs come only from Vercel env vars (studio rule: a hardcoded ID becomes a silent 404 when it's retired).
 const MODEL = process.env.PREP_MODEL;
@@ -76,6 +92,11 @@ ${CLINICAL_GUIDE}
 Reply with JSON only, no other text, in exactly this shape:
 {"questions":[{"q":"...","label":"..."}]}`;
 
+/**
+ * @param {unknown} value  anything from the page or from Claude's reply
+ * @param {number} max  longest length kept
+ * @returns {string}  the text without control characters, or '' when it is not text
+ */
 function clean(value, max) {
   if (typeof value !== 'string') return '';
   return value
@@ -86,6 +107,10 @@ function clean(value, max) {
 // Reid remembers the conversation (Rama, 26 Nov: "make Reid smarter — conversation"): the last few things said
 // both ways, and what the patient has already told the app, so he can follow "like I said", "the same one" and
 // refer back naturally instead of starting from nothing each time.
+/**
+ * @param {Body} body
+ * @returns {string}
+ */
 function convo(body) {
   const hist = (Array.isArray(body.history) ? body.history : [])
     .slice(-10)
@@ -101,6 +126,11 @@ function convo(body) {
   );
 }
 
+/**
+ * @param {unknown} value
+ * @param {number} [max]
+ * @returns {string[]}
+ */
 function cleanList(value, max = LIMITS.list) {
   if (!Array.isArray(value)) return [];
   return value
@@ -109,8 +139,40 @@ function cleanList(value, max = LIMITS.list) {
     .filter(Boolean);
 }
 
+/**
+ * A past visit saved on the patient's device, already cleaned.
+ * @typedef {{ when: string, who: string, about: string, said: string, todo: string, asked: string }} PastVisit
+ */
+/**
+ * The cleaned picture of the patient and the appointment.
+ * @typedef {object} Picture
+ * @property {string} seeing
+ * @property {string} purpose
+ * @property {string} goal
+ * @property {string} about
+ * @property {string} conditions
+ * @property {string} team
+ * @property {string} changes
+ * @property {string} allergies
+ * @property {string} story
+ * @property {string[]} meds
+ * @property {string[]} tell
+ * @property {string[]} ask
+ * @property {string[]} asked
+ * @property {PastVisit[]} history
+ * @property {string[]} details
+ */
+/**
+ * @param {Picture} p
+ * @returns {string}
+ */
 function buildPrompt(p) {
+  /** @type {string[]} */
   const lines = [];
+  /**
+   * @param {string} label
+   * @param {string} text
+   */
   const add = (label, text) => {
     if (text) lines.push(`## ${label}\n${text}`);
   };
@@ -148,6 +210,16 @@ function buildPrompt(p) {
 
 // Structured outputs: Claude's reply must match this JSON schema exactly (Sonnet 5.5 does not allow forced tool use).
 // Every field is required (empty string when not used) and objects allow no extra keys, as the API requires.
+// Each *Reply typedef below is the shape its JSON schema holds Claude's reply to (structured outputs).
+// The code still checks every field before use, in case a reply comes back incomplete.
+/**
+ * Claude's reply for suggestions and the interview (QUESTION_SCHEMA).
+ * @typedef {object} QuestionReply
+ * @property {QuestionItem[]} questions
+ * @property {string} urgent
+ * @property {string} urgentWhy
+ */
+/** @typedef {{ q: string, why: string, label: string }} QuestionItem */
 const QUESTION_SCHEMA = {
   type: 'object',
   properties: {
@@ -185,6 +257,10 @@ const QUESTION_SCHEMA = {
   required: ['questions', 'urgent', 'urgentWhy'],
   additionalProperties: false,
 };
+/**
+ * @param {QuestionItem[]} list
+ * @returns {{ q: string, why: string, label: string }[]}
+ */
 const tidy = (list) =>
   (Array.isArray(list) ? list : [])
     .map((x) => ({ q: clean(x && x.q, 300), why: clean(x && x.why, 200), label: clean(x && x.label, 60) }))
@@ -195,7 +271,11 @@ const tidy = (list) =>
 
 // ---- languages: the patient may speak French; the doctor's pages may be in English or French
 const LANG_NAME = Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, v[0]]));
-const pickLang = (v) => (LANGS[v] ? v : 'en');
+/**
+ * @param {unknown} v  a language code from the page
+ * @returns {LangCode}  that code when WellHeard supports it, otherwise 'en'
+ */
+const pickLang = (v) => (LANGS[/** @type {LangCode} */ (v)] ? /** @type {LangCode} */ (v) : 'en');
 
 const FIX = `You help correct voice typing for a patient preparing for a medical appointment.
 The patient may speak with a French accent, and Parkinson's disease can make speech soft, fast or slurred, so voice typing often mishears words.
@@ -208,6 +288,8 @@ Rules:
 - If you are not fairly sure, leave it. If nothing needs fixing, return an empty list.
 - At most 6 fixes.`;
 
+/** @typedef {{ from: string, to: string }} WordFix */
+/** @typedef {{ fixes: WordFix[] }} FixReply  FIX_SCHEMA */
 const FIX_SCHEMA = {
   type: 'object',
   properties: {
@@ -266,6 +348,7 @@ Never add a diagnosis, a cause, a medicine name or anything medical they did not
 If not vague: unclear false, ask "", options [].
 Write in the language given.`;
 
+/** @typedef {{ unclear: boolean, ask: string, options: string[] }} VagueReply  VAGUE_SCHEMA */
 const VAGUE_SCHEMA = {
   type: 'object',
   properties: {
@@ -304,6 +387,7 @@ Pick exactly one action:
 If in doubt between "answer" and anything else on a screen that asks a question, choose "answer". If in doubt between "reply" and "ask", choose "ask".
 You may also get the conversation so far and what they've already told the app. Use them like a good listener: follow references ("like I said", "the same as before", "that one"), don't ask for what they already told you, and in a reply you may refer back briefly and naturally ("You mentioned your knee earlier…"). Never read their answers back in full.`;
 
+/** @typedef {{ action: string, tap: number, reply: string }} IntentReply  INTENT_SCHEMA */
 const INTENT_SCHEMA = {
   type: 'object',
   properties: {
@@ -347,6 +431,7 @@ Rules:
 - Health details, feelings, worries, and stories that wander but are about their health or the visit are NOT strays.
 - If nothing is wrong, return two empty lists. At most 4 of each.`;
 
+/** @typedef {{ fixes: WordFix[], strays: { text: string, why: string }[] }} ReviewReply  REVIEW_SCHEMA */
 const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
@@ -382,6 +467,7 @@ If the text already is a real medicine name, return just that one, spelled corre
 For each, "dose" is the strength if one was said (like "25/100 mg" or "0.5 mg"), else "".
 If nothing plausible, return an empty list. Never invent a medicine that doesn't exist. Vitamins and supplements count.`;
 
+/** @typedef {{ candidates: { name: string, dose: string }[] }} MednameReply  MEDNAME_SCHEMA */
 const MEDNAME_SCHEMA = {
   type: 'object',
   properties: {
@@ -399,6 +485,7 @@ const MEDNAME_SCHEMA = {
   additionalProperties: false,
 };
 
+/** @typedef {{ answer: string }} HelpReply  HELP_SCHEMA */
 const HELP_SCHEMA = {
   type: 'object',
   properties: { answer: { type: 'string' } },
@@ -422,6 +509,7 @@ Rules, most important first:
 - Write in the same language as the item.
 Also return "meds": one entry per name in the medicine list, in the same order: the name spelled correctly with standard capitals ("Levodopa cr" is "Levodopa CR", "Sertaline" is "Sertraline", "Vitamin. Vitamin B12" is "Vitamin B12", "Multi vitamins" is "Multivitamin"). Keep any strength that is part of the name. If you are not sure which medicine is meant, return the name unchanged.`;
 
+/** @typedef {{ items: { t: string, b: string, x: boolean }[], meds: string[] }} TidyReply  TIDY_SCHEMA */
 const TIDY_SCHEMA = {
   type: 'object',
   properties: {
@@ -460,6 +548,30 @@ Rules, most important first:
 - Write in the same language as the questions.
 - Leave out the patient's name. Keep the names of staff the patient needs to contact.`;
 
+/**
+ * RECAP_SCHEMA
+ * @typedef {object} RecapReply
+ * @property {{ q: string, a: string, how: string }[]} answers
+ * @property {string} said
+ * @property {string[]} also
+ * @property {string[]} todo
+ * @property {string} nextWith
+ * @property {string} nextWhen
+ * @property {string} nextDate
+ * @property {string} nextTime
+ * @property {string} contact
+ * @property {number[][]} saidFrom
+ * @property {MedChange[]} medChanges
+ */
+/**
+ * @typedef {object} MedChange
+ * @property {string} name
+ * @property {string} change
+ * @property {string} dose
+ * @property {string[]} times
+ * @property {string} howOften
+ * @property {number[]} from
+ */
 const RECAP_SCHEMA = {
   type: 'object',
   properties: {
@@ -527,6 +639,7 @@ Turn them into clear, complete point-form notes for the patient and their family
 - "unclear": words you could not make sense of, copied exactly, so the patient can fix them. Empty if none.
 Rules: restate, never advise. Never add information, causes, explanations or advice. Keep every medicine name, dose, number, date and time exactly as given (fix the spelling of a medicine only when it is unmistakable). Drop fillers, commands for the app and talk that isn't about the visit. Write in the language given.`;
 
+/** @typedef {{ said: string[], todo: string[], unclear: string[] }} NotesReply  NOTES_SCHEMA */
 const NOTES_SCHEMA = {
   type: 'object',
   properties: {
@@ -549,6 +662,17 @@ Explain what the paper is and what it asks them to do, in plain words for an old
 - "unreadable": true if the text is too broken to tell what the paper is.
 Rules: restate what is printed, never advise, never add instructions that aren't on the paper. If a part is unclear, leave it out. Write in the language given.`;
 
+/**
+ * PAPER_SCHEMA
+ * @typedef {object} PaperReply
+ * @property {string} kind
+ * @property {string[]} points
+ * @property {string[]} todo
+ * @property {string} date
+ * @property {string} time
+ * @property {string} dateWhat
+ * @property {boolean} unreadable
+ */
 const PAPER_SCHEMA = {
   type: 'object',
   properties: {
@@ -572,6 +696,7 @@ const UI = `You translate the screens of WellHeard, an app that helps older pati
 Translate each item into the target language: plain, warm, short words an older person understands, the polite form of address. Keep the meaning exactly, including warnings and "not". Keep medicine names, numbers, symbols (› ✓ ★ ⚠ ▶ ↻ + ·), emoji and email addresses or phone numbers as they are. Questions stay questions.
 Return the items in the same order, one translation per item, no notes.`;
 
+/** @typedef {{ items: string[] }} TranslateReply  TRANSLATE_SCHEMA (screens and the patient's own words) */
 const TRANSLATE_SCHEMA = {
   type: 'object',
   properties: { items: { type: 'array', items: { type: 'string' } } },
@@ -579,11 +704,19 @@ const TRANSLATE_SCHEMA = {
   additionalProperties: false,
 };
 
+/**
+ * @param {string} system
+ * @param {string} user
+ * @param {Record<string, unknown>} schema  the JSON schema the reply must match
+ * @param {number} maxTokens
+ * @param {string} [model]  defaults to PREP_MODEL
+ * @returns {Promise<unknown>}  the parsed JSON reply; each caller reads it as the *Reply type of its schema
+ */
 async function askClaude(system, user, schema, maxTokens, model) {
   const response = await fetch(ANTHROPIC_ENDPOINT, {
     method: 'POST',
     headers: {
-      'x-api-key': process.env.ANTHROPIC_API_KEY,
+      'x-api-key': /** @type {string} */ (process.env.ANTHROPIC_API_KEY), // the handler checks it is set before any call
       'anthropic-version': '2023-06-01',
       'content-type': 'application/json',
     },
@@ -607,10 +740,12 @@ async function askClaude(system, user, schema, maxTokens, model) {
       /* no body */
     }
     console.error('Anthropic API error', response.status, kind);
+    /** @type {Error & ErrorShape} */
     const err = new Error('api');
     err.code = 'api';
     throw err;
   }
+  /** @type {{ content?: { type?: string, text?: string }[], stop_reason?: string }} */
   const data = await response.json();
   const blocks = data.content || [];
   const text = blocks
@@ -631,6 +766,7 @@ async function askClaude(system, user, schema, maxTokens, model) {
     }
     // Shape only, never content: which blocks came back and why the reply stopped.
     console.error('Reply could not be read', data.stop_reason, blocks.map((x) => x.type).join(','));
+    /** @type {Error & ErrorShape} */
     const err = new Error('parse');
     err.code = 'parse';
     throw err;
@@ -663,6 +799,23 @@ Also:
 - If it sounds urgent (chest pain, trouble breathing, stroke signs, thoughts of self-harm): action "reply", tell them to call 911 now.
 - Never diagnose or give medical advice.
 - When unsure between answering and talking to Reid on a free-text screen: if it describes their health, life or the visit, it's "add".`;
+/** @typedef {{ t: string, n: number }} PillTime  a time of day ("HH:MM") and how many pills */
+/**
+ * ACT_SCHEMA
+ * @typedef {object} ActReply
+ * @property {string} action
+ * @property {string} text
+ * @property {string[]} add
+ * @property {string[]} remove
+ * @property {boolean} remove_all
+ * @property {{ name: string, dose: string, times: PillTime[] }[]} meds_add
+ * @property {string[]} meds_remove
+ * @property {PillTime[]} times
+ * @property {number} tap
+ * @property {string} goto
+ * @property {boolean} then_next
+ * @property {string} reply
+ */
 const ACT_SCHEMA = {
   type: 'object',
   properties: {
@@ -746,6 +899,10 @@ const ACT_SCHEMA = {
 const UNAVAILABLE =
   'Suggestions are not available right now. Try again in a minute, or use the common questions below.';
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') {
@@ -768,12 +925,13 @@ export default async function handler(req, res) {
       .json({ ok: false, error: "That's a lot of requests in a short time. Wait a few minutes, then try again." });
   }
 
+  /** @type {Body} */
   const body =
     typeof req.body === 'object' && req.body
       ? req.body
       : (() => {
           try {
-            return JSON.parse(req.body || '{}');
+            return JSON.parse(/** @type {string} */ (req.body || '{}')); // not an object here, so the raw text
           } catch {
             return {};
           }
@@ -837,11 +995,13 @@ export default async function handler(req, res) {
     if (mode === 'ui') {
       const items = Array.isArray(body.items) ? body.items.slice(0, 80).map((v) => clean(v, 1500)) : [];
       if (!items.length || lang === 'en') return res.status(200).json({ ok: true, items });
-      const out = await askClaude(
-        UI,
-        `Target language: ${LANG_NAME[lang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`,
-        TRANSLATE_SCHEMA,
-        8000,
+      const out = /** @type {TranslateReply} */ (
+        await askClaude(
+          UI,
+          `Target language: ${LANG_NAME[lang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`,
+          TRANSLATE_SCHEMA,
+          8000,
+        )
       );
       const got = Array.isArray(out.items) ? out.items.map((v) => clean(v, 1500)) : [];
       if (got.length !== items.length)
@@ -853,11 +1013,13 @@ export default async function handler(req, res) {
     if (mode === 'translate') {
       const items = Array.isArray(body.items) ? body.items.slice(0, 80).map((v) => clean(v, LIMITS.story)) : [];
       if (!items.length) return res.status(200).json({ ok: true, items: [] });
-      const out = await askClaude(
-        TRANSLATE,
-        `Target language: ${LANG_NAME[docLang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`,
-        TRANSLATE_SCHEMA,
-        6000,
+      const out = /** @type {TranslateReply} */ (
+        await askClaude(
+          TRANSLATE,
+          `Target language: ${LANG_NAME[docLang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`,
+          TRANSLATE_SCHEMA,
+          6000,
+        )
       );
       const got = Array.isArray(out.items) ? out.items.map((v) => clean(v, LIMITS.story)) : [];
       if (got.length !== items.length)
@@ -880,11 +1042,13 @@ export default async function handler(req, res) {
             .filter(Boolean)
         : [];
       if (!items.length && !meds.length) return res.status(200).json({ ok: true, items: [], meds: [] });
-      const out = await askClaude(
-        TIDY,
-        `Items (JSON array):\n${JSON.stringify(items)}\n\nMedicine list (JSON array):\n${JSON.stringify(meds)}`,
-        TIDY_SCHEMA,
-        8000,
+      const out = /** @type {TidyReply} */ (
+        await askClaude(
+          TIDY,
+          `Items (JSON array):\n${JSON.stringify(items)}\n\nMedicine list (JSON array):\n${JSON.stringify(meds)}`,
+          TIDY_SCHEMA,
+          8000,
+        )
       );
       const got = Array.isArray(out.items)
         ? out.items.map((x) => ({ t: clean(x && x.t, LIMITS.detail * 2), b: clean(x && x.b, 160), x: !!(x && x.x) }))
@@ -911,7 +1075,8 @@ export default async function handler(req, res) {
         `Medicines the patient listed before the visit (JSON array):\n${JSON.stringify(cleanList(body.meds))}`,
         `Transcript:\n${transcript}`,
       ].join('\n\n');
-      const out = await askClaude(RECAP, user, RECAP_SCHEMA, 6000);
+      const out = /** @type {RecapReply} */ (await askClaude(RECAP, user, RECAP_SCHEMA, 6000));
+      /** @param {string[]} v */
       const L = (v) =>
         Array.isArray(v)
           ? v
@@ -958,7 +1123,7 @@ export default async function handler(req, res) {
       const said = clean(body.text, 120);
       if (!said) return res.status(400).json({ ok: false, error: 'Nothing to check.' });
       const ctx = `Language: ${LANG_NAME[lang]}\nThe app asked: ${clean(body.question, 300) || 'not given'}\nThe patient answered: ${said}`;
-      const out = await askClaude(VAGUE, ctx, VAGUE_SCHEMA, 200);
+      const out = /** @type {VagueReply} */ (await askClaude(VAGUE, ctx, VAGUE_SCHEMA, 200));
       const options = Array.isArray(out && out.options)
         ? out.options
             .map((o) => clean(o, 80))
@@ -974,7 +1139,7 @@ export default async function handler(req, res) {
       const said = clean(body.text, 120);
       if (!said) return res.status(400).json({ ok: false, error: 'No name.' });
       const ctx = `Language: ${LANG_NAME[lang]}\nTheir health conditions: ${clean(body.conditions, 200) || 'not given'}\nOther medicines they take: ${clean(body.others, 300) || 'none listed'}\nWhat was heard or typed: ${said}`;
-      const out = await askClaude(MEDNAME, ctx, MEDNAME_SCHEMA, 250);
+      const out = /** @type {MednameReply} */ (await askClaude(MEDNAME, ctx, MEDNAME_SCHEMA, 250));
       if (!out || !Array.isArray(out.candidates)) return res.status(502).json({ ok: false, error: UNAVAILABLE });
       return res.status(200).json({
         ok: true,
@@ -993,7 +1158,7 @@ export default async function handler(req, res) {
         .map((b, i) => `${i + 1}. ${clean(b, 80)}`)
         .join('\n');
       const ctx = `Language: ${LANG_NAME[lang]}\nScreen: ${clean(body.screen, 200) || 'not given'}\nQuestion on the screen: ${clean(body.question, 600) || 'none'}\nButtons:\n${btns || 'none'}\n${convo(body)}Reid last said: ${clean(body.last, 400) || 'nothing'}\nThe patient said: ${said}`;
-      const out = await askClaude(INTENT, ctx, INTENT_SCHEMA, 250);
+      const out = /** @type {IntentReply} */ (await askClaude(INTENT, ctx, INTENT_SCHEMA, 250));
       if (!out || !out.action) return res.status(502).json({ ok: false, error: UNAVAILABLE });
       return res
         .status(200)
@@ -1027,8 +1192,12 @@ export default async function handler(req, res) {
       ]
         .filter(Boolean)
         .join('\n');
-      const out = await askClaude(ACT, ctx, ACT_SCHEMA, 700, ACT_MODEL);
+      const out = /** @type {ActReply} */ (await askClaude(ACT, ctx, ACT_SCHEMA, 700, ACT_MODEL));
       if (!out || !out.action) return res.status(502).json({ ok: false, error: UNAVAILABLE });
+      /**
+       * @param {string[]} v
+       * @param {number} [n]  longest length kept per item
+       */
       const L = (v, n) =>
         Array.isArray(v)
           ? v
@@ -1036,6 +1205,7 @@ export default async function handler(req, res) {
               .map((x) => clean(String(x || ''), n || 120))
               .filter(Boolean)
           : [];
+      /** @param {PillTime[]} v */
       const T = (v) =>
         Array.isArray(v)
           ? v
@@ -1068,7 +1238,7 @@ export default async function handler(req, res) {
       if (!ask) return res.status(400).json({ ok: false, error: 'Nothing was asked.' });
       const record = clean(body.record, 14000);
       const ctx = `Language: ${LANG_NAME[lang]}\nScreen they are on: ${clean(body.screen, 200) || 'not given'}\nThe app had just asked: ${clean(body.question, 600) || 'nothing'}\n${convo(body)}${record ? `\nTheir record (what they entered in WellHeard, newest visit):\n${record}\n` : ''}\nThey asked: ${ask}`;
-      const out = await askClaude(HELP, ctx, HELP_SCHEMA, 900);
+      const out = /** @type {HelpReply} */ (await askClaude(HELP, ctx, HELP_SCHEMA, 900));
       const answer = clean(out && out.answer, 1600);
       if (!answer) return res.status(502).json({ ok: false, error: UNAVAILABLE });
       return res.status(200).json({ ok: true, answer });
@@ -1078,7 +1248,8 @@ export default async function handler(req, res) {
       const text = clean(body.text, LIMITS.story * 2);
       if (!text) return res.status(200).json({ ok: true, said: [], todo: [], unclear: [] });
       const ctx = `Language: ${LANG_NAME[lang]}\nSeeing: ${clean(body.seeing, LIMITS.seeing) || 'not given'}\nMedicines they listed before the visit: ${cleanList(body.meds).join('; ') || 'not given'}\n\nTheir notes:\n${text}`;
-      const out = await askClaude(NOTES, ctx, NOTES_SCHEMA, 1500);
+      const out = /** @type {NotesReply} */ (await askClaude(NOTES, ctx, NOTES_SCHEMA, 1500));
+      /** @param {string[]} v */
       const L = (v) =>
         Array.isArray(v)
           ? v
@@ -1100,12 +1271,10 @@ export default async function handler(req, res) {
         return res
           .status(200)
           .json({ ok: true, unreadable: true, kind: '', points: [], todo: [], date: '', time: '', dateWhat: '' });
-      const out = await askClaude(
-        PAPER,
-        `Language: ${LANG_NAME[lang]}\n\nText read from the paper:\n${text}`,
-        PAPER_SCHEMA,
-        1200,
+      const out = /** @type {PaperReply} */ (
+        await askClaude(PAPER, `Language: ${LANG_NAME[lang]}\n\nText read from the paper:\n${text}`, PAPER_SCHEMA, 1200)
       );
+      /** @param {string[]} v */
       const L = (v) =>
         Array.isArray(v)
           ? v
@@ -1136,7 +1305,7 @@ export default async function handler(req, res) {
         '',
         `Voice-typed answer:\n${text}`,
       ].join('\n');
-      const out = await askClaude(REVIEW, ctx, REVIEW_SCHEMA, 700);
+      const out = /** @type {ReviewReply} */ (await askClaude(REVIEW, ctx, REVIEW_SCHEMA, 700));
       if (!out) return res.status(502).json({ ok: false, error: UNAVAILABLE });
       const fixes = (Array.isArray(out.fixes) ? out.fixes : [])
         .map((f) => ({ from: clean(f && f.from, 120), to: clean(f && f.to, 120) }))
@@ -1162,7 +1331,7 @@ export default async function handler(req, res) {
         '',
         `Voice-typed text:\n${text}`,
       ].join('\n');
-      const out = await askClaude(FIX, ctx, FIX_SCHEMA, 800);
+      const out = /** @type {FixReply} */ (await askClaude(FIX, ctx, FIX_SCHEMA, 800));
       const fixes = (Array.isArray(out.fixes) ? out.fixes : [])
         .map((f) => ({ from: clean(f && f.from, 120), to: clean(f && f.to, 120) }))
         .filter((f) => f.from && f.to && f.from !== f.to && text.includes(f.from))
@@ -1233,11 +1402,13 @@ Always phrase them so the doctor decides: never tell the patient to start anythi
               : `\n\n## This time\nThese are questions they may not have thought of. Do not repeat or reword any question already listed. Look at other angles of their specific concern, conditions and medicines. Before keeping a question, check it against every question already listed: if the doctor would answer both in the same breath, it is a repeat, so drop it (for example "How will you examine my foot?" and "Would an X-ray or ultrasound show what is wrong?" are the same topic: finding the cause).`) +
           '\n\nNo generic questions that would fit any visit (such as "What are the risks?", "When is my next visit?" or "Who do I call with questions?"): every question must be specific to this patient\'s concern, conditions or medicines.' +
           '\n\nNever repeat, reword or closely echo anything under "Questions they already have" or "Questions already asked". Each new question must cover a different topic.';
-    const out = await askClaude(
-      mode === 'clarify' ? CLARIFY : SYSTEM,
-      buildPrompt(p) + langNote + focusNote,
-      QUESTION_SCHEMA,
-      2500,
+    const out = /** @type {QuestionReply} */ (
+      await askClaude(
+        mode === 'clarify' ? CLARIFY : SYSTEM,
+        buildPrompt(p) + langNote + focusNote,
+        QUESTION_SCHEMA,
+        2500,
+      )
     );
     const questions = tidy(out.questions);
     const urgent = ['now', 'today'].includes(out.urgent) ? out.urgent : 'none',
@@ -1249,11 +1420,12 @@ Always phrase them so the doctor decides: never tell the patient to start anythi
     }
     return res.status(200).json({ ok: true, questions, urgent, urgentWhy });
   } catch (error) {
-    if (error && error.code === 'parse')
+    if (error && /** @type {ErrorShape} */ (error).code === 'parse')
       return res
         .status(502)
         .json({ ok: false, error: 'The suggestions came back in a form we could not read. Please try again.' });
-    if (!(error && error.code)) console.error('Request failed', error && error.name);
+    if (!(error && /** @type {ErrorShape} */ (error).code))
+      console.error('Request failed', error && /** @type {ErrorShape} */ (error).name);
     return res.status(502).json({ ok: false, error: UNAVAILABLE });
   }
 }

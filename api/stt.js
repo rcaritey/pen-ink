@@ -14,6 +14,16 @@ import { fromWellHeard, limited } from './_guard.js';
 
 const MAX_BYTES = 2_100_000; // about 65 seconds of 16 kHz mono 16-bit audio; Azure's limit is 60 s
 
+/**
+ * The request is also the stream of the uploaded audio, read in Buffer chunks.
+ * @typedef {AsyncIterable<Buffer> & { method?: string, headers: Record<string, string | string[] | undefined>, socket?: { remoteAddress?: string }, query: Record<string, string | string[] | undefined> }} Req
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown } }} Res
+ */
+
+/**
+ * @param {AsyncIterable<Buffer>} req
+ * @returns {Promise<Buffer<ArrayBuffer>>}
+ */
 async function readBody(req) {
   const chunks = [];
   let size = 0;
@@ -25,6 +35,10 @@ async function readBody(req) {
   return Buffer.concat(chunks);
 }
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION || 'canadacentral';
@@ -37,13 +51,13 @@ export default async function handler(req, res) {
 
   const want = req.query && String(req.query.lang || '');
   const lang =
-    (LANGS[want] && LANGS[want][1]) ||
+    (LANGS[/** @type {keyof typeof LANGS} */ (want)] && LANGS[/** @type {keyof typeof LANGS} */ (want)][1]) ||
     (/^[a-z]{2,3}-[A-Z]{2}$/.test(want) && Object.values(LANGS).some((l) => l[1] === want) ? want : 'en-CA');
   let audio;
   try {
     audio = await readBody(req);
   } catch (err) {
-    return res.status(err.code === 413 ? 413 : 400).json({ error: 'body' });
+    return res.status(/** @type {{ code?: number }} */ (err).code === 413 ? 413 : 400).json({ error: 'body' });
   }
   // a WAV header is 44 bytes; anything under a tenth of a second is not speech
   if (audio.length < 44 + 3200 || audio.toString('ascii', 0, 4) !== 'RIFF')
@@ -80,7 +94,7 @@ export default async function handler(req, res) {
     const text = d.RecognitionStatus === 'Success' ? String(d.DisplayText || '').trim() : '';
     return res.status(200).json({ ok: true, text });
   } catch (err) {
-    console.error('stt failed', err && err.name);
+    console.error('stt failed', err && /** @type {{ name?: string }} */ (err).name);
     return res.status(502).json({ error: 'failed' });
   }
 }

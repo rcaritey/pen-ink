@@ -14,8 +14,18 @@
 
 import { fromWellHeard, limited } from './_guard.js';
 
+/**
+ * @typedef {{ method?: string, headers: Record<string, string | string[] | undefined>, body?: unknown, socket?: { remoteAddress?: string } }} Req
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown } }} Res
+ * @typedef {{ heading: string, kind: string, lines: string[] }} Section
+ * @typedef {{ title: string, sections: Section[] }} Recap
+ * @typedef {{ title?: unknown, sections?: unknown } | string | number | boolean | null | undefined} RecapInput the recap as sent by the page, not yet checked
+ * @typedef {{ company?: unknown, to?: unknown, fromName?: unknown, replyTo?: unknown, recap?: RecapInput }} Body
+ */
+
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 // Same sender as the contact form (api/contact.js), so it's an address Resend already accepts.
+/** @param {string | undefined} v */
 const addrOf = (v) => {
   const m = String(v || '').match(/<([^>]+)>/);
   return (m ? m[1] : String(v || '')).trim();
@@ -35,6 +45,11 @@ const LIMITS = {
   total: 30000,
 };
 
+/**
+ * @param {unknown} v
+ * @param {number} max
+ * @returns {string}
+ */
 const clean = (v, max) =>
   typeof v === 'string'
     ? v
@@ -43,11 +58,18 @@ const clean = (v, max) =>
         .trim()
         .slice(0, max)
     : '';
+/** @param {string} v */
 const oneLine = (v) => v.replace(/[\r\n]+/g, ' ').trim();
+/** @param {string} v */
 const looksLikeEmail = (v) => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(v);
+/** @param {string} v */
 const esc = (v) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // { title, sections: [{ heading, lines: [string], kind: "text" | "bullets" | "checks" }] }
+/**
+ * @param {RecapInput} raw
+ * @returns {Recap | null}
+ */
 function readRecap(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const title = oneLine(clean(raw.title, LIMITS.title)) || 'Appointment recap';
@@ -59,7 +81,7 @@ function readRecap(raw) {
     const kind = s.kind === 'bullets' || s.kind === 'checks' ? s.kind : 'text';
     const lines = (Array.isArray(s.lines) ? s.lines : [])
       .slice(0, LIMITS.lines)
-      .map((l) => clean(l, LIMITS.line))
+      .map(/** @param {unknown} l */ (l) => clean(l, LIMITS.line))
       .filter(Boolean);
     if (!heading && !lines.length) continue;
     total += heading.length + lines.join('').length;
@@ -69,6 +91,10 @@ function readRecap(raw) {
   return { title, sections };
 }
 
+/**
+ * @param {Recap} recap
+ * @param {string} senderLine
+ */
 function render(recap, senderLine) {
   const F = 'font-family:Arial,Helvetica,sans-serif;';
   const html = [
@@ -106,17 +132,25 @@ function render(recap, senderLine) {
   return { html: html.join(''), text: text.join('\n') };
 }
 
+/**
+ * @param {Req} req
+ * @returns {Body}
+ */
 function parseBody(req) {
   const b = req.body;
   if (!b) return {};
-  if (typeof b === 'object') return b;
+  if (typeof b === 'object') return /** @type {Body} */ (b);
   try {
-    return JSON.parse(b);
+    return JSON.parse(/** @type {string} */ (b));
   } catch {
     return {};
   }
 }
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   const ready = !!process.env.RESEND_API_KEY;
   if (req.method === 'GET') return res.status(200).json({ ready });
@@ -200,21 +234,17 @@ export default async function handler(req, res) {
         'from',
         FROM_ADDR.replace(/^[^@]*/, '*'),
       );
-      return res
-        .status(502)
-        .json({
-          ok: false,
-          error: "The email didn't go out. Try again in a minute, or use one of the other ways to send it.",
-        });
+      return res.status(502).json({
+        ok: false,
+        error: "The email didn't go out. Try again in a minute, or use one of the other ways to send it.",
+      });
     }
     return res.status(200).json({ ok: true });
   } catch {
     console.error('send-recap: network error');
-    return res
-      .status(502)
-      .json({
-        ok: false,
-        error: "The email didn't go out. Try again in a minute, or use one of the other ways to send it.",
-      });
+    return res.status(502).json({
+      ok: false,
+      error: "The email didn't go out. Try again in a minute, or use one of the other ways to send it.",
+    });
   }
 }

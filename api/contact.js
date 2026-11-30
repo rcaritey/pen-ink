@@ -12,6 +12,16 @@ const FROM = process.env.CONTACT_FROM || 'Pen & Ink <forms@pen-ink.ca>';
 
 const LIMITS = { name: 120, email: 200, message: 5000 };
 
+/**
+ * @typedef {{ method?: string, headers: Record<string, string | string[] | undefined>, body?: unknown }} Req
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown }, redirect(status: number, url: string): unknown }} Res
+ */
+
+/**
+ * @param {unknown} value
+ * @param {number} max
+ * @returns {string}
+ */
 function clean(value, max) {
   if (typeof value !== 'string') return '';
   // Drop control characters; keep ordinary whitespace and newlines.
@@ -22,23 +32,30 @@ function clean(value, max) {
 }
 
 // Deliberately permissive — the real validation is whether the reply bounces.
+/** @param {string} value */
 function looksLikeEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value);
 }
 
+/** @param {string} value */
 function escapeHtml(value) {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // Strip CR/LF so a hostile value can't inject extra headers via Reply-To.
+/** @param {string} value */
 function headerSafe(value) {
   return value.replace(/[\r\n]+/g, ' ').trim();
 }
 
+/**
+ * @param {Req} req
+ * @returns {Record<string, unknown>}
+ */
 function parseBody(req) {
   const body = req.body;
   if (!body) return {};
-  if (typeof body === 'object') return body;
+  if (typeof body === 'object') return /** @type {Record<string, unknown>} */ (body);
   if (typeof body === 'string') {
     const raw = body.trim();
     if (!raw) return {};
@@ -54,6 +71,10 @@ function parseBody(req) {
   return {};
 }
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -62,6 +83,10 @@ export default async function handler(req, res) {
 
   // The client script sets this header; a plain no-JS form post will not.
   const wantsJson = req.headers['x-requested-with'] === 'fetch';
+  /**
+   * @param {number} status
+   * @param {string} error
+   */
   const fail = (status, error) =>
     wantsJson ? res.status(status).json({ ok: false, error }) : res.redirect(303, `/?sent=error#contact`);
 

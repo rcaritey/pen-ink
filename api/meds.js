@@ -5,6 +5,13 @@
 
 import { fromWellHeard, limited } from './_guard.js';
 
+/**
+ * @typedef {{ method?: string, headers: Record<string, string | string[] | undefined>, socket?: { remoteAddress?: string }, query: Record<string, string | string[] | undefined> }} Req
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown } }} Res
+ * @typedef {{ n: string, codes: Array<string | number> }} Candidate one medicine name and the Health Canada drug codes behind it
+ */
+
+/** @param {string} s */
 const titleCase = (s) =>
   s
     .toLowerCase()
@@ -17,6 +24,10 @@ const CONSUMER_AI =
 const CONSUMER_WORDS =
   /\b(toothpaste|dentifrice|mouthwash|mouth rinse|rince-bouche|hand ?wash|hand soap|savon|soap|sanitizer|sanitiser|désinfectant|nettoyant|sunscreen|écran solaire|spf|lip balm|antiperspirant|deodorant|déodorant|shampoo|shampooing|body wash|foaming|mint|minty|whitening)\b/i;
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   if (!fromWellHeard(req)) return res.status(403).json({ error: 'origin' });
   if (limited(req, 'meds', 600)) return res.status(429).json({ error: 'busy' });
@@ -54,6 +65,7 @@ export default async function handler(req, res) {
     const cands = [...byName.values()]
       .sort((a, b) => b.n.toLowerCase().startsWith(lq) - a.n.toLowerCase().startsWith(lq) || a.n.length - b.n.length)
       .slice(0, 14);
+    /** @param {Candidate} c */
     const consumerOnly = async (c) => {
       const code = c.codes[0];
       if (!code) return false;
@@ -67,7 +79,7 @@ export default async function handler(req, res) {
         const list = (Array.isArray(ais) ? ais : [ais]).map((a) => String(a.ingredient_name || '')).filter(Boolean);
         return list.length > 0 && list.every((x) => CONSUMER_AI.test(x));
       } catch (e) {
-        console.warn('meds ingredient lookup:', e.message);
+        console.warn('meds ingredient lookup:', /** @type {{ message?: string }} */ (e).message);
         return false;
       } // can't tell: keep it
     };
@@ -77,7 +89,7 @@ export default async function handler(req, res) {
     res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800');
     return res.status(200).json({ names: names.slice(0, 8) });
   } catch (e) {
-    console.warn('meds lookup:', e.message);
+    console.warn('meds lookup:', /** @type {{ message?: string }} */ (e).message);
     return res.status(200).json({ names: [] });
   } finally {
     clearTimeout(timer);

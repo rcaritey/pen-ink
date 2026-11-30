@@ -13,12 +13,24 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { fromWellHeard, limited } from './_guard.js';
 
+/**
+ * @typedef {{ name: string, addr: string, city: string, health: boolean, key: string }} Place
+ * @typedef {{ st: string, city: string, nums: string, key: string, ckey: string }} Street
+ * @typedef {{ places: Place[], streets: Street[], lc: (s: string) => string }} PlaceDB
+ * @typedef {{ method?: string, headers: Record<string, string | string[] | undefined>, body?: unknown, socket?: { remoteAddress?: string } }} Req
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown } }} Res
+ */
+
 const FILE = path.join(process.cwd(), 'data', 'places', 'places.json.gz');
+/** @type {PlaceDB | null | false} */
 let DB = null; // loaded once per server start
 function load() {
   if (DB) return DB;
   try {
-    const d = JSON.parse(zlib.gunzipSync(fs.readFileSync(FILE)).toString('utf8'));
+    const d = /** @type {{ places: [string, string, string, unknown?][], streets: [string, string, string][] }} */ (
+      JSON.parse(zlib.gunzipSync(fs.readFileSync(FILE)).toString('utf8'))
+    );
+    /** @param {string} s */
     const lc = (s) =>
       String(s)
         .toLowerCase()
@@ -39,24 +51,33 @@ function load() {
       lc,
     };
   } catch (e) {
-    console.error('places data', (e && e.code) || 'unreadable');
+    console.error('places data', (e && /** @type {{ code?: string }} */ (e).code) || 'unreadable');
     DB = false;
   }
   return DB;
 }
 
 // every word typed must start a word in the text ("toronto west" finds "Toronto Western Hospital")
+/** @param {string} q */
 const words = (q) => q.split(' ').filter(Boolean);
+/**
+ * @param {string} key
+ * @param {string[]} ws
+ */
 const hit = (key, ws) => ws.every((w) => key.startsWith(w) || key.includes(' ' + w));
 
+/**
+ * @param {string} qRaw
+ * @returns {string[] | null} up to 6 suggestions, or null when the place list is not available
+ */
 export function search(qRaw) {
   const db = load();
   if (!db) return null;
   const q = db.lc(qRaw);
   if (q.length < 2) return [];
-  const out = [],
-    seen = new Set(),
-    push = (s) => {
+  const out = /** @type {string[]} */ ([]),
+    seen = /** @type {Set<string>} */ (new Set()),
+    push = /** @param {string} s */ (s) => {
       const k = db.lc(s);
       if (!seen.has(k)) {
         seen.add(k);
@@ -100,6 +121,10 @@ export function search(qRaw) {
   return out.slice(0, 6);
 }
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method === 'GET') return res.status(200).json({ on: !!load() });
@@ -114,7 +139,7 @@ export default async function handler(req, res) {
       body = {};
     }
   }
-  const q = String((body && body.q) || '')
+  const q = String((body && /** @type {{ q?: unknown }} */ (body).q) || '')
     .replace(/[\u0000-\u001f]/g, ' ')
     .trim()
     .slice(0, 80);

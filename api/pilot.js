@@ -16,11 +16,25 @@
 
 import { fromWellHeard, limited } from './_guard.js';
 
+/**
+ * The parts of the incoming request this endpoint reads.
+ * @typedef {{
+ *   method?: string,
+ *   headers: Record<string, string | string[] | undefined>,
+ *   body?: Record<string, unknown> | string | null,
+ *   socket?: { remoteAddress?: string }
+ * }} PilotReq
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown } }} PilotRes
+ * @typedef {{ to: string, subject: string, text: string, html?: string, replyTo?: string }} Mail
+ * @typedef {Error & { busy?: boolean }} SaveError
+ */
+
 const SB_URL = process.env.SUPABASE_URL || 'https://buakvwobwfumigpzvldu.supabase.co';
 // Publishable (public) key, the same one the WellHeard pages use. The functions it can call are insert-only.
 const SB_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_6qM-aV6OMArnRiCvD-y5vA_a99ssg-q';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+/** @param {unknown} v */
 const addrOf = (v) => {
   const m = String(v || '').match(/<([^>]+)>/);
   return (m ? m[1] : String(v || '')).trim();
@@ -47,6 +61,10 @@ const DEVICES = {
 const RECORDING = { worked: 'Worked', problem: 'Had a problem', did_not_try: 'Didn’t try' };
 const AGAIN = { yes: 'Yes', maybe: 'Maybe', no: 'No' };
 
+/**
+ * @param {unknown} v
+ * @param {number} max
+ */
 const clean = (v, max) =>
   typeof v === 'string'
     ? v
@@ -55,23 +73,48 @@ const clean = (v, max) =>
         .trim()
         .slice(0, max)
     : '';
+/** @param {string} v */
 const oneLine = (v) => v.replace(/[\r\n]+/g, ' ').trim();
+/** @param {string} v */
 const looksLikeEmail = (v) => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(v);
+/** @param {unknown} v */
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const pick = (v, allowed, fallback) => (Object.prototype.hasOwnProperty.call(allowed, v) ? v : fallback);
+/**
+ * v when it is one of the allowed keys, otherwise fallback.
+ * @template {Record<string, string>} A
+ * @template {string} F
+ * @param {unknown} v
+ * @param {A} allowed
+ * @param {F} fallback
+ * @returns {(keyof A & string) | F}
+ */
+const pick = (v, allowed, fallback) =>
+  Object.prototype.hasOwnProperty.call(allowed, /** @type {PropertyKey} */ (v))
+    ? /** @type {keyof A & string} */ (v)
+    : fallback;
 
+/**
+ * @param {unknown} v
+ * @returns {string}
+ */
 function phoneDigits(v) {
   let d = String(v || '').replace(/\D/g, '');
   if (d.length === 11 && d[0] === '1') d = d.slice(1);
   return d;
 }
 // Pen & Ink convention: (416) 454-5597
+/** @param {string} d */
 const showPhone = (d) => (d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d);
+/** @param {unknown} v */
 const rating = (v) => {
   const n = Number(v);
   return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
 };
 
+/**
+ * @param {PilotReq} req
+ * @returns {Record<string, unknown>}
+ */
 function parseBody(req) {
   const b = req.body;
   if (!b) return {};
@@ -90,6 +133,11 @@ function parseBody(req) {
   return {};
 }
 
+/**
+ * @param {string} fn
+ * @param {Record<string, unknown>} args
+ * @returns {Promise<unknown>}
+ */
 async function rpc(fn, args) {
   const r = await fetch(`${SB_URL}/rest/v1/rpc/${fn}`, {
     method: 'POST',
@@ -98,13 +146,17 @@ async function rpc(fn, args) {
   });
   if (!r.ok) {
     const detail = await r.text();
-    const err = new Error(`supabase ${r.status}`);
+    const err = /** @type {SaveError} */ (new Error(`supabase ${r.status}`));
     err.busy = /busy/.test(detail);
     throw err;
   }
   return r.json();
 }
 
+/**
+ * @param {Mail} mail
+ * @returns {Promise<boolean>}
+ */
 async function email({ to, subject, text, html, replyTo }) {
   if (!process.env.RESEND_API_KEY) {
     console.error('pilot: RESEND_API_KEY is not set');
@@ -127,6 +179,10 @@ async function email({ to, subject, text, html, replyTo }) {
 }
 
 // Rama's text alert. Short on purpose: no health details ever go in it.
+/**
+ * @param {string} body
+ * @returns {Promise<boolean>}
+ */
 async function textRama(body) {
   const sid = process.env.TWILIO_ACCOUNT_SID,
     token = process.env.TWILIO_AUTH_TOKEN,
@@ -152,6 +208,7 @@ async function textRama(body) {
 const SITE = 'https://pen-ink.ca';
 const F = 'font-family:Georgia,serif;';
 
+/** @param {string} first */
 function welcomeEmail(first) {
   const text = [
     `Hi ${first},`,
@@ -176,6 +233,10 @@ function welcomeEmail(first) {
   return { text, html };
 }
 
+/**
+ * @param {PilotReq} req
+ * @param {PilotRes} res
+ */
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
@@ -207,13 +268,11 @@ export default async function handler(req, res) {
           .status(400)
           .json({ ok: false, field: 'phone', error: 'Please enter a 10-digit phone number, like (416) 555-0123.' });
       if (mail && !looksLikeEmail(mail))
-        return res
-          .status(400)
-          .json({
-            ok: false,
-            field: 'email',
-            error: 'That email address doesn’t look right. Check it, or leave it empty.',
-          });
+        return res.status(400).json({
+          ok: false,
+          field: 'email',
+          error: 'That email address doesn’t look right. Check it, or leave it empty.',
+        });
       if (!phone && !mail)
         return res
           .status(400)
@@ -316,12 +375,10 @@ export default async function handler(req, res) {
     ]);
     return res.status(200).json({ ok: true });
   } catch (error) {
-    console.error('pilot: save failed', error.message);
-    return res
-      .status(error.busy ? 429 : 502)
-      .json({
-        ok: false,
-        error: 'We couldn’t save that just now. Please try again in a minute, or text Rama at (416) 454-5597.',
-      });
+    console.error('pilot: save failed', /** @type {SaveError} */ (error).message);
+    return res.status(/** @type {SaveError} */ (error).busy ? 429 : 502).json({
+      ok: false,
+      error: 'We couldn’t save that just now. Please try again in a minute, or text Rama at (416) 454-5597.',
+    });
   }
 }

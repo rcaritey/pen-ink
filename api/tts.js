@@ -11,6 +11,13 @@
 import { LANGS, MULTI } from './_langs.js';
 import { fromWellHeard, limited } from './_guard.js';
 
+/**
+ * @typedef {{ method?: string, headers: Record<string, string | string[] | undefined>, body?: unknown, socket?: { remoteAddress?: string }, query?: Record<string, string | string[] | undefined> }} Req
+ * @typedef {{ setHeader(name: string, value: string): void, status(code: number): { json(body: unknown): unknown, send(body: Buffer): unknown } }} Res
+ * @typedef {{ ShortName: string, Locale: string, Gender: string, VoiceType: string, StyleList?: string[] }} AzureVoice one entry of Azure's voice list
+ * @typedef {{ text?: unknown, voice: string, slow?: unknown, mood?: unknown }} TtsBody the POST body; voice is only used once it is found in VOICES
+ */
+
 // Liam HD (29 Oct 2026, Rama: "non-monotone, Canadian accent"): Azure's HD voice reads the mood of
 // each sentence instead of one flat tone. If Azure won't give the HD voice, his standard twin reads.
 const HD = 'en-CA-Liam:DragonHDOmniLatestNeural';
@@ -32,8 +39,10 @@ const REID_HD = {
   'en-US-Caleb:DragonHDOmniLatestNeural': 'en-US-AndrewNeural',
   'en-US-Lewis:DragonHDOmniLatestNeural': 'en-US-AndrewNeural',
 };
+/** @type {Record<string, string>} */
 const TWIN = Object.assign({ [HD]: 'en-CA-LiamNeural' }, LILLY_HD, REID_HD);
 const DEFAULT_VOICE = HD;
+/** @type {Record<string, string>} voice name -> its locale */
 const VOICES = {
   [HD]: 'en-CA',
   'en-CA-ClaraNeural': 'en-CA',
@@ -57,10 +66,16 @@ Object.values(LANGS).forEach(([, locale, v]) => {
 VOICES[MULTI] = 'en-US';
 const MAX = 1500;
 
+/** @param {string} v */
 const isHd = (v) => /:DragonHD/i.test(v);
+/** @param {string} s */
 const esc = (s) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
+/**
+ * @param {Req} req
+ * @param {Res} res
+ */
 export default async function handler(req, res) {
   const key = process.env.AZURE_SPEECH_KEY;
   const region = process.env.AZURE_SPEECH_REGION || 'canadacentral';
@@ -78,7 +93,7 @@ export default async function handler(req, res) {
       headers: { 'Ocp-Apim-Subscription-Key': key },
     }).catch(() => null);
     if (!r || !r.ok) return res.status(502).json({ error: 'list', status: r ? r.status : 0 });
-    const all = await r.json();
+    const all = /** @type {AzureVoice[]} */ (await r.json());
     const g = req.query.voices === 'male' ? 'Male' : 'Female';
     return res
       .status(200)
@@ -94,12 +109,12 @@ export default async function handler(req, res) {
   if (!fromWellHeard(req)) return res.status(403).json({ error: 'origin' });
   if (limited(req, 'tts', 300)) return res.status(429).json({ error: 'busy' });
 
-  let body = req.body;
+  let body = /** @type {TtsBody | string} */ (req.body);
   if (typeof body === 'string') {
     try {
-      body = JSON.parse(body);
+      body = /** @type {TtsBody} */ (JSON.parse(body));
     } catch {
-      body = {};
+      body = /** @type {TtsBody} */ ({});
     }
   }
   const text = String((body && body.text) || '')
@@ -137,7 +152,7 @@ export default async function handler(req, res) {
     res.setHeader('Content-Type', 'audio/mpeg');
     return res.status(200).send(buf);
   } catch (err) {
-    console.error('tts failed', err && err.name);
+    console.error('tts failed', err && /** @type {{ name?: string }} */ (err).name);
     return res.status(502).json({ error: 'failed' });
   }
 }
@@ -145,6 +160,10 @@ export default async function handler(req, res) {
 // English words spelt the same but said two ways (Rama, 25 Nov: "record" and "read" came out wrong).
 // "read this page" is "reed", and "record your visit" is "ri-CORD". Standard voices get the exact sounds;
 // the HD voice doesn't take sound tags, so it gets a respelling it can't misread.
+/**
+ * @param {string} t
+ * @param {boolean} hd
+ */
 function sayRight(t, hd) {
   const AFTER = '(this|the|that|these|it|them|to|aloud|out|your|my|our|what|every|each|back|again|everything)';
   const readRe = new RegExp('\\b([Rr])ead(?=\\s+' + AFTER + '\\b)', 'g');
@@ -154,7 +173,18 @@ function sayRight(t, hd) {
     .replace(recRe, (m, r) => (hd ? r + 'e-cord' : `<phoneme alphabet="ipa" ph="ɹɪˈkɔːɹd">${m}</phoneme>`));
 }
 
+/** @type {Record<string, string>} */
 const STYLE = { warm: 'friendly', happy: 'cheerful' };
+/**
+ * @param {string} key
+ * @param {string} region
+ * @param {string} text
+ * @param {string} voice
+ * @param {boolean} [slow]
+ * @param {string} [readAs] the locale the voice should read in, for the multilingual voice
+ * @param {string} [mood]
+ * @returns {Promise<Response>}
+ */
 function synth(key, region, text, voice, slow, readAs, mood) {
   // Standard voices read slightly slower than default, easier for older listeners. HD voices take
   // no speed or pitch changes: they find their own pace and tune.

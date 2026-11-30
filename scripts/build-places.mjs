@@ -9,11 +9,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
+/** @param {string} k */
 const arg = (k) => {
   const i = process.argv.indexOf('--' + k);
   return i > 0 ? process.argv[i + 1] : '';
 };
 const OUT = arg('out') || 'data/places';
+/**
+ * @typedef {object} BuildLog
+ * @property {string} built
+ * @property {Record<string, Record<string, number>>} sources
+ * @property {string[]} errors
+ * @property {Record<string, number>} [counts]
+ */
+/** @type {BuildLog} */
 const log = { built: new Date().toISOString(), sources: {}, errors: [] };
 
 // GTA municipalities outside Toronto (Census subdivision names in the Open Database of Addresses)
@@ -45,12 +54,18 @@ const GTA = new Set([
 ]);
 
 // streaming CSV reader: handles quotes, commas and newlines inside quotes
+/**
+ * @param {string} file
+ * @param {(o: Record<string, string>) => void} onRow
+ * @param {BufferEncoding} [enc]
+ * @returns {Promise<{ header: string[] | null, n: number }>}
+ */
 async function eachRow(file, onRow, enc = 'utf8') {
   const stream = fs.createReadStream(file, { encoding: enc, highWaterMark: 1 << 20 });
-  let row = [],
+  let row = /** @type {string[]} */ ([]),
     field = '',
     q = false,
-    header = null,
+    header = /** @type {string[] | null} */ (null),
     n = 0;
   const end = () => {
     row.push(field);
@@ -63,6 +78,7 @@ async function eachRow(file, onRow, enc = 'utf8') {
           .toLowerCase(),
       );
     else if (row.length > 1 || row[0]) {
+      /** @type {Record<string, string>} */
       const o = {};
       header.forEach((h, i) => {
         o[h] = row[i] == null ? '' : row[i];
@@ -104,6 +120,10 @@ async function eachRow(file, onRow, enc = 'utf8') {
   if (field || row.length) end();
   return { header, n };
 }
+/**
+ * @param {Record<string, string>} o
+ * @param {...string} names
+ */
 const pick = (o, ...names) => {
   for (const n of names) {
     const v = o[n];
@@ -111,6 +131,7 @@ const pick = (o, ...names) => {
   }
   return '';
 };
+/** @param {string} s */
 const title = (s) =>
   (/[a-z]/.test(s) && /[A-Z]/.test(s)
     ? s
@@ -123,6 +144,7 @@ const title = (s) =>
     .replace(/\s+/g, ' ')
     .trim();
 // one spelling per street: "bathurst street" and "BATHURST ST" are the same street
+/** @type {Record<string, string>} */
 const ABBR = {
   street: 'St',
   avenue: 'Ave',
@@ -156,20 +178,30 @@ const ABBR = {
   n: 'N',
   s: 'S',
 };
+/** @param {string} x */
 const street = (x) => {
   const w = title(x).split(' ');
   return w.map((t, i) => (i > 0 && ABBR[t.toLowerCase()]) || t).join(' ');
 };
+/** @param {string} a */
 const addrFix = (a) => {
   const m = /^(\d+[A-Za-z]?)\s+(.+)$/.exec(String(a || '').trim());
   return m ? m[1].toUpperCase() + ' ' + street(m[2]) : street(a);
 };
 const JUNK =
   /\b(tunnel|shaft|chamber|pumping|sewage|culvert|substation|transformer|hydro station|ambulance|outfall|reservoir|storage tank|snow dump|salt dome|works yard)\b/i;
+/** @param {string} s */
 const cityName = (s) => title(String(s || '').replace(/\s*\(.*\)\s*$/, ''));
 
+/** @type {Map<string, Set<string>>} */
 const streets = new Map(); // "Street|City" -> Set of civic numbers
+/** @type {Map<string, [string, string, string, number]>} */
 const places = new Map(); // "name|address" -> [name, address, city, health]
+/**
+ * @param {string} num
+ * @param {string} stName
+ * @param {string} city
+ */
 const addNum = (num, stName, city) => {
   num = String(num || '').trim();
   const st = street(stName);
@@ -180,6 +212,12 @@ const addNum = (num, stName, city) => {
   if (!s) streets.set(k, (s = new Set()));
   s.add(num.toUpperCase());
 };
+/**
+ * @param {string} name
+ * @param {string} addr
+ * @param {string} city
+ * @param {boolean} health
+ */
 const addPlace = (name, addr, city, health) => {
   name = title(name).replace(/\s+/g, ' ');
   addr = addrFix(addr);
@@ -190,6 +228,7 @@ const addPlace = (name, addr, city, health) => {
   if (!was || (health && !was[3])) places.set(k, [name, addr, city, health ? 1 : 0]);
 };
 
+/** @param {string} file */
 async function toronto(file) {
   let named = 0;
   const r = await eachRow(file, (o) => {
@@ -206,6 +245,7 @@ async function toronto(file) {
     throw new Error('Toronto: unexpected columns ' + (r.header || []).join(','));
   log.sources.toronto = { rows: r.n, named };
 }
+/** @param {string} file */
 async function oda(file) {
   let kept = 0;
   const r = await eachRow(file, (o) => {
@@ -220,8 +260,10 @@ async function oda(file) {
     throw new Error('ODA: unexpected columns ' + (r.header || []).join(','));
   log.sources.oda = { rows: r.n, kept };
 }
+/** @param {string} file */
 async function odhf(file) {
   const buf = fs.readFileSync(file);
+  /** @type {BufferEncoding} */
   let enc = 'utf8';
   try {
     new TextDecoder('utf-8', { fatal: true }).decode(buf);
@@ -249,27 +291,32 @@ async function odhf(file) {
   log.sources.odhf = { rows: r.n, ontario: kept };
 }
 
-for (const [k, fn] of [
+for (const [k, fn] of /** @type {Array<[string, (file: string) => Promise<void>]>} */ ([
   ['toronto', toronto],
   ['oda', oda],
   ['odhf', odhf],
-]) {
+])) {
   const f = arg(k);
   if (!f) continue;
   try {
     if (!fs.existsSync(f)) throw new Error(k + ': file missing');
     await fn(f);
   } catch (e) {
-    log.errors.push(String((e && e.message) || e));
+    log.errors.push(String((e && /** @type {{ message?: unknown }} */ (e).message) || e));
     console.error(e);
   }
 }
 
 // numbers sorted naturally, stored as one space-separated string per street
+/** @param {string} x */
 const nk = (x) =>
   parseInt(x, 10) * 10 + (x.length > String(parseInt(x, 10)).length ? x.charCodeAt(x.length - 1) - 64 : 0);
 const S = [...streets]
-  .sort((a, b) => b[0].endsWith('|Toronto') - a[0].endsWith('|Toronto') || (a[0] < b[0] ? -1 : 1))
+  .sort(
+    (a, b) =>
+      /** @type {number} */ (/** @type {unknown} */ (b[0].endsWith('|Toronto'))) -
+        /** @type {number} */ (/** @type {unknown} */ (a[0].endsWith('|Toronto'))) || (a[0] < b[0] ? -1 : 1),
+  )
   .map(([k, set]) => {
     const [st, city] = k.split('|');
     return [st, city, [...set].sort((a, b) => nk(a) - nk(b)).join(' ')];
