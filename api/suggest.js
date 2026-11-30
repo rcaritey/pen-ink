@@ -14,7 +14,8 @@ import { LANGS } from './_langs.js';
 import { fromWellHeard, limited } from './_guard.js';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
-const MODEL = process.env.PREP_MODEL || 'claude-sonnet-5-5';
+// Model IDs come only from Vercel env vars (studio rule: a hardcoded ID becomes a silent 404 when it's retired).
+const MODEL = process.env.PREP_MODEL;
 
 const LIMITS = {
   seeing: 200,
@@ -638,7 +639,7 @@ async function askClaude(system, user, schema, maxTokens, model) {
 
 // ---- Reid as the first listener (alternate version, /Reid2, Rama 27 Nov): every sentence the patient says goes here
 // first, with the whole screen, and Claude decides what they meant and what the app should do. No phone tree.
-const ACT_MODEL = process.env.ACT_MODEL || 'claude-haiku-5-5';
+const ACT_MODEL = process.env.ACT_MODEL || MODEL; // a faster model for listening, if set; otherwise the main one
 const ACT = `You are Reid, WellHeard's AI helper. An older patient (who may have Parkinson's disease, a tremor or a soft voice) is filling in the app by voice, hands-free. Voice typing turned their speech into text: expect misheard words, fillers ("um", "like"), false starts, run-on sentences and no punctuation. Work out what they MEAN, the way a patient, attentive person would, and pick what the app should do.
 
 You get: the screen they're on (its kind and question), what is already filled in on it, what Reid last said, the recent conversation, and what they just said.
@@ -820,8 +821,12 @@ export default async function handler(req, res) {
   const lang = pickLang(body.lang),
     docLang = pickLang(body.docLang);
 
-  if (!process.env.ANTHROPIC_API_KEY) {
-    console.error('ANTHROPIC_API_KEY is not set');
+  if (!process.env.ANTHROPIC_API_KEY || !MODEL) {
+    console.error(
+      'Suggestions are not set up:',
+      !process.env.ANTHROPIC_API_KEY ? 'ANTHROPIC_API_KEY' : 'PREP_MODEL',
+      'is not set',
+    );
     return res
       .status(503)
       .json({ ok: false, error: 'Suggestions are not switched on yet. You can still use the common questions below.' });
