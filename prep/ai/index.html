@@ -107,6 +107,7 @@
     .ph-done { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(30, 38, 52, .28); animation: phIn .3s ease-out; }
     .ph-card { max-width: 520px; width: 100%; background: #FAF7F0; border: 3px solid #3B5E42; border-radius: 28px; padding: 26px 24px 20px; text-align: center; box-shadow: 0 20px 60px rgba(30, 38, 52, .3); }
     /* My appointments (Rama, 25 Nov) */
+    #backNavBtn.to-pages { background: #E5EFE7; border: 2px solid #3B5E42; }
     .ap-note { font-size: 15px; color: #425268; line-height: 1.4; margin: 0; }
     .ap-sec { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #3B5E42; margin: 8px 0 -2px; }
     .ap-card { background: #fff; border: 1px solid #D6CFC0; border-radius: 18px; }
@@ -3590,13 +3591,15 @@
     function stopBtn(on) {
       let b = document.getElementById('reidStopBtn');
       if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'reidStopBtn'; b.className = 'tactile-btn';
-        b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom));z-index:9000;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:#B84A27;color:#fff;font:inherit;font-weight:800;font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.25);display:none;align-items:center;gap:8px';
+        // a round button in the bottom-right corner, so it never covers the screen's main button (Rama, 30 Nov)
+        b.style.cssText = 'position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:9000;width:68px;height:68px;padding:0;border-radius:50%;border:3px solid #fff;background:#B84A27;color:#fff;font:inherit;font-weight:800;font-size:13px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);display:none;flex-direction:column;align-items:center;justify-content:center;gap:3px';
         b.addEventListener('click', (e) => { e.stopPropagation(); hush(true); });
         document.body.appendChild(b); }
-      b.innerHTML = '<span aria-hidden="true">✋</span> ' + helperText(lang === 'fr' ? 'Interrompre Reid' : tr('Interrupt Reid'));
+      b.innerHTML = '<span aria-hidden="true" style="font-size:24px">✋</span><span aria-hidden="true">' + (lang === 'fr' ? 'Stop' : tr('Stop')) + '</span>';
+      b.setAttribute('aria-label', helperText(lang === 'fr' ? 'Interrompre Reid' : tr('Interrupt Reid')));
       // one Stop button, not two (Rama, 28 Nov): on screens with the microphone bar, the bar itself becomes "Interrupt Reid"
       const bar = document.getElementById('speakToggleBtn'), barShown = !!(bar && bar.offsetParent && bar.getBoundingClientRect().height > 0);
-      b.style.display = on && !barShown ? 'inline-flex' : 'none';
+      b.style.display = on && !barShown ? 'flex' : 'none';
     }
     function talkFace(on) {
       try { stopBtn(on); } catch (e) { /* not ready yet */ }
@@ -8954,6 +8957,135 @@
     }
     sendCircle = function () { sharePick(circlePage(), L2('Upcoming appointment', 'Rendez-vous à venir')); };
     shareRecap = function () { sharePick(recapPage(), L2('Visit recap', 'Résumé du rendez-vous')); };
+    // ---------- Email it from WellHeard (Rama, 30 Nov): the Atelier way, through Resend (api/send-recap) ----------
+    // Every Send now opens one sheet: type who gets it, tap Send, and WellHeard emails a tidy, formatted page.
+    // "Use my own email or texts" keeps the phone's share menu. Addresses are remembered on this device only.
+    // (Also fixes the run-together text: the old send read the page off-screen, which drops every line break.)
+    const plainShare = shareText;
+    let mailReady = null;
+    const mailOk = () => mailReady !== null ? Promise.resolve(mailReady)
+      : fetch('/api/send-recap', { cache: 'no-store' }).then((r) => r.ok ? r.json() : {}).then((j) => (mailReady = !!j.ready)).catch(() => (mailReady = false));
+    mailOk();
+    const SENDER_KEY = 'wellheard-sender';
+    const senderGet = () => { try { const s = JSON.parse(localStorage.getItem(SENDER_KEY) || '{}') || {}; return { to: Array.isArray(s.to) ? s.to.slice(0, 5) : [], name: s.name || '', email: s.email || '' }; } catch (e) { return { to: [], name: '', email: '' }; } };
+    const senderSet = (s) => { try { localStorage.setItem(SENDER_KEY, JSON.stringify(s)); } catch (e) { /* private mode: not remembered */ } };
+    const looksEmail = (v) => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(v);
+    // the page as plain structured text; the server builds the email from a fixed template and escapes everything
+    function pageData(html) {
+      const t = document.createElement('template'); t.innerHTML = cleanPage(html);
+      t.content.querySelectorAll('[aria-hidden="true"], .ans, script, style').forEach((n) => n.remove());
+      const txt = (n) => n.textContent.replace(/\s+/g, ' ').trim(), out = { title: '', sections: [] };
+      let cur = null;
+      const sec = (h, kind) => { cur = { heading: h, kind: kind || 'text', lines: [] }; out.sections.push(cur); return cur; };
+      const want = (kind) => { if (!cur || (cur.kind !== kind && cur.lines.length)) sec('', kind); else cur.kind = kind; };
+      const walk = (n) => {
+        if (n.nodeType !== 1) return;
+        const tag = n.tagName;
+        if (tag === 'H1') { out.title = out.title || txt(n); return; }
+        if (/^H[2-4]$/.test(tag)) { sec(txt(n)); return; }
+        if (n.classList.contains('glance')) {   // When / With / Where
+          const kids = [...n.children], rows = [];
+          for (let i = 0; i < kids.length; i += 2) rows.push(txt(kids[i]) + ': ' + (kids[i + 1] ? txt(kids[i + 1]) : ''));
+          if (rows.length) { want('text'); cur.lines.push(rows.join('\n')); } return;
+        }
+        if (tag === 'UL' || tag === 'OL') {
+          const items = [...n.querySelectorAll(':scope > li')].map(txt).filter(Boolean);
+          if (items.length) { want('bullets'); cur.lines.push(...items.map((x, i) => tag === 'OL' ? (i + 1) + '. ' + x : x)); } return;
+        }
+        if (tag === 'TABLE') {   // the medicine chart: one line per time of day
+          const rows = [...n.querySelectorAll('tr')].map((tr) => [...tr.children].map((td) => td.innerHTML.split(/<br\s*\/?>/i)
+            .map((h) => { const d = document.createElement('div'); d.innerHTML = h; return txt(d); }).filter(Boolean).join('; ')).filter(Boolean).join(': ')).filter(Boolean);
+          if (rows.length) { want('bullets'); cur.lines.push(...rows); } return;
+        }
+        if (tag === 'P') {
+          const v = n.innerHTML.split(/<br\s*\/?>/i).map((h) => { const d = document.createElement('div'); d.innerHTML = h; return txt(d); }).filter(Boolean).join('\n');
+          if (v) { want('text'); cur.lines.push(v); } return;
+        }
+        if (n.children.length) [...n.children].forEach(walk);
+        else if (txt(n)) { want('text'); cur.lines.push(txt(n)); }
+      };
+      walk(t.content.querySelector('.pg') || t.content);
+      out.sections = out.sections.filter((s) => s.heading || s.lines.length);
+      return out;
+    }
+    shareText = function (html, title) {
+      const old = document.getElementById('apViewer'); if (old) old.remove();
+      const sd = senderGet(), box = document.createElement('div');
+      box.id = 'apViewer'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'emTitle');
+      const inp = 'width:100%;min-height:52px;padding:10px 14px;border:1px solid #D6CFC0;border-radius:14px;background:#fff;font:inherit;font-size:17px;color:#1E2634';
+      const lab = 'display:block;font-weight:800;font-size:16px;color:#1E2634;margin:0 0 4px';
+      box.innerHTML = `<div class="apv-box"><div class="apv-top" style="overflow:auto">
+          <div class="flex items-center justify-between gap-2"><p id="emTitle" class="font-extrabold text-lg text-[#1E2634]">${L2('Email it', 'L’envoyer par courriel')}</p>
+            <button type="button" data-emx class="tactile-btn min-h-[52px] px-4 rounded-2xl bg-white border border-[#D6CFC0] text-[#1E2634] font-extrabold text-base">${L2('Cancel', 'Annuler')}</button></div>
+          <form data-emf novalidate class="flex flex-col gap-2">
+            <div><label for="emTo" style="${lab}">${L2('Send it to', 'L’envoyer à')}</label>
+              <p class="ap-note" id="emToHelp">${L2('Up to 5 people: put a comma between addresses.', 'Jusqu’à 5 personnes : une virgule entre les adresses.')}</p>
+              <input id="emTo" type="email" multiple inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" aria-describedby="emToHelp" placeholder="name@example.com" style="${inp}"></div>
+            <div><label for="emName" style="${lab}">${L2('Your name', 'Votre nom')} <span style="font-weight:400;color:#5D6B7E">${L2('(optional)', '(facultatif)')}</span></label>
+              <input id="emName" type="text" autocomplete="name" placeholder="${L2('So they know who sent it', 'Pour qu’on sache qui l’envoie')}" style="${inp}"></div>
+            <div><label for="emMe" style="${lab}">${L2('Your email', 'Votre courriel')} <span style="font-weight:400;color:#5D6B7E">${L2('(optional)', '(facultatif)')}</span></label>
+              <input id="emMe" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="${L2('So replies come to you', 'Pour recevoir les réponses')}" style="${inp}"></div>
+            <input type="text" name="company" data-emhp tabindex="-1" aria-hidden="true" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px">
+            <p data-emst role="status" aria-live="polite" class="ap-note" style="font-weight:700;min-height:1.4em"></p>
+            <button type="submit" data-emgo class="tactile-btn ap-go" style="margin-top:0">${L2('Send the email', 'Envoyer le courriel')} ›</button>
+          </form>
+          <button type="button" data-emown class="tactile-btn min-h-[52px] px-4 rounded-2xl bg-white border border-[#D6CFC0] text-[#1E2634] font-extrabold text-base">${L2('Use my own email or texts instead', 'Utiliser plutôt mon courriel ou mes textos')}</button>
+          <p class="ap-note">${L2('WellHeard sends it through Resend, an email service in the United States. We don’t keep a copy.', 'WellHeard l’envoie avec Resend, un service de courriel aux États-Unis. Nous n’en gardons aucune copie.')}</p></div>
+        ${innerWidth >= 700 ? `<div class="apv-body" data-notr tabindex="0" aria-label="${L2('What will be sent', 'Ce qui sera envoyé')}">${cleanPage(html)}</div>` : ''}</div>`;
+      const $q = (s) => box.querySelector(s), st = $q('[data-emst]');
+      const say1 = (m, bad) => { st.textContent = m; st.style.color = bad ? '#B42318' : '#3B5E42'; };
+      $q('#emTo').value = sd.to.join(', '); $q('#emName').value = sd.name; $q('#emMe').value = sd.email;
+      const close = () => { box.remove(); document.removeEventListener('keydown', esc1, true); };
+      const esc1 = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+      $q('[data-emx]').addEventListener('click', close);
+      $q('[data-emown]').addEventListener('click', () => { close(); plainShare(html, title); });
+      $q('[data-emf]').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const to = [...new Set($q('#emTo').value.split(/[,;\s]+/).map((v) => v.trim().toLowerCase()).filter(Boolean))];
+        if (!to.length) { say1(L2('Type the email address of the person to send it to.', 'Écrivez l’adresse courriel de la personne.'), true); $q('#emTo').focus(); return; }
+        if (to.length > 5) { say1(L2('Up to 5 people at a time.', 'Jusqu’à 5 personnes à la fois.'), true); $q('#emTo').focus(); return; }
+        const bad = to.find((v) => !looksEmail(v)); if (bad) { say1(`"${bad}" ` + L2('doesn’t look like an email address. Check it and try again.', 'ne ressemble pas à une adresse courriel. Vérifiez-la.'), true); $q('#emTo').focus(); return; }
+        const name = $q('#emName').value.trim(), me = $q('#emMe').value.trim().toLowerCase();
+        if (me && !looksEmail(me)) { say1(L2('Your own email doesn’t look right. Check it, or leave it empty.', 'Votre courriel ne semble pas bon. Vérifiez-le ou laissez-le vide.'), true); $q('#emMe').focus(); return; }
+        senderSet({ to, name, email: me });
+        const data = pageData(html); data.title = title || data.title;
+        const go = $q('[data-emgo]'); go.disabled = true; say1(L2('Sending…', 'Envoi…'));
+        try {
+          const r = await fetch('/api/send-recap', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ to, fromName: name, replyTo: me, company: $q('[data-emhp]').value, recap: data }) });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok || !d.ok) { say1(d.error || L2('The email didn’t go out. Try again in a minute, or use your own email.', 'Le courriel n’est pas parti. Réessayez dans une minute.'), true); return; }
+          const m = L2('Sent to ', 'Envoyé à ') + to.join(', ') + '.'; say1(m); showToast(m);
+          go.textContent = L2('Sent ✓', 'Envoyé ✓'); setTimeout(close, 1800);
+        } catch (err) { say1(L2('No connection. Check the internet, then try again.', 'Pas de connexion. Vérifiez internet, puis réessayez.'), true); }
+        finally { if (document.body.contains(box)) go.disabled = false; }
+      });
+      document.addEventListener('keydown', esc1, true); box.addEventListener('click', (e) => { if (e.target === box) close(); });
+      document.body.appendChild(box); applyLang();
+      mailOk().then((ok) => { if (!ok) { close(); plainShare(html, title); } });   // sending not set up: straight to the share menu, as before
+      const f = $q('#emTo'); if (f) f.focus();
+    };
+    // Change from the pages (Rama, 30 Nov): a clear way back. Arriving from the pages' "Change", the Back button
+    // reads "Back to my pages" and takes you there (it used to forget the way back); Next still returns there too.
+    { const rcsB = renderCurrentStep; renderCurrentStep = function () {
+        rcsB.apply(this, arguments);
+        // the Back button itself says where it goes (a floating button covered Help/Visits/Settings)
+        const bb = document.getElementById('backNavBtn'); if (!bb) return;
+        const lab = bb.querySelector('span'), toPages = returnTo !== null && !!steps[returnTo] && returnTo !== currentIndex;
+        if (lab) lab.textContent = toPages ? L2('My pages', 'Mes pages') : L2('Back', 'Retour');
+        bb.classList.toggle('to-pages', toPages);
+        if (toPages) bb.classList.remove('hidden');
+      }; }
+    { const gb = goBack; goBack = function () {
+        if (returnTo !== null && steps[returnTo]) { const r = returnTo; returnTo = null; goTo(r); return; }
+        return gb.apply(this, arguments);
+      }; }
+    // the patient's and medical team's pages go through the same sheet (the care circle's and the recap pick parts first)
+    sendOne = function (w) {
+      if (w === 'circle') return sendCircle();
+      const html = w === 'doc' ? doctorPage() : patientPage();
+      shareText(html, L2(...PAGE_NAME[w]) + (SID('name').answer ? ' · ' + short(SID('name').answer) : ''));
+    };
 
     // About me (Rama, 25 Nov): returning people get one review screen. The name screen is skipped (the name is on the
     // review), each line is tappable to change just that one thing and come straight back, and "About me" in
@@ -11132,6 +11264,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=311559"></script>
+<script src="/prep/ai/alt.js?v=59021556"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// POST /api/send-recap — WellHeard emails the after-visit recap for the person,
+// POST /api/send-recap — WellHeard emails a page for the person (recap, patient's, medical team's or care circle's page),
 // through Resend from the pen-ink.ca domain (same setup as api/contact.js).
 //
 // Privacy rules for this function:
@@ -19,7 +19,8 @@ const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const addrOf = v => { const m = String(v || '').match(/<([^>]+)>/); return (m ? m[1] : String(v || '')).trim(); };
 const FROM_ADDR = addrOf(process.env.RECAP_FROM) || addrOf(process.env.CONTACT_FROM) || 'forms@pen-ink.ca';
 
-const LIMITS = { to: 5, name: 80, email: 200, title: 120, sections: 16, heading: 80, lines: 40, line: 600, total: 15000 };
+// sized for the whole doctor's page (long own-words answers, the medicine chart), not just the recap
+const LIMITS = { to: 5, name: 80, email: 200, title: 120, sections: 24, heading: 80, lines: 60, line: 3000, total: 30000 };
 
 const clean = (v, max) => typeof v === 'string'
   ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max)
@@ -107,12 +108,12 @@ export default async function handler(req, res) {
   if (replyTo && !looksLikeEmail(replyTo)) return res.status(400).json({ ok: false, error: "Your own email address doesn't look right. Check it, or leave it empty." });
 
   const recap = readRecap(body.recap);
-  if (!recap) return res.status(400).json({ ok: false, error: "The recap is empty or too long to send this way. Try Print instead." });
+  if (!recap) return res.status(400).json({ ok: false, error: "This page is empty or too long to email this way. Use your own email, or print it." });
 
   const who = name || replyTo;
   const senderLine = who
-    ? `Sent by ${who} with WellHeard (pen-ink.ca/prep).${replyTo ? ' Reply to this email to answer them.' : ''}`
-    : 'Sent with WellHeard (pen-ink.ca/prep). Replies to this email are not read.';
+    ? `Sent by ${who} with WellHeard (pen-ink.ca/Reid).${replyTo ? ' Reply to this email to answer them.' : ''}`
+    : 'Sent with WellHeard (pen-ink.ca/Reid). Replies to this email are not read.';
   const { html, text } = render(recap, senderLine);
   const subject = oneLine(recap.title).slice(0, 120);
 
