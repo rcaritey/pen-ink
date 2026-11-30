@@ -9,6 +9,9 @@
     },
     "api/stt.js": {
       "maxDuration": 60
+    },
+    "api/reid4.js": {
+      "maxDuration": 90
     }
   },
   "routes": [
@@ -67,6 +70,10 @@
     {
       "src": "/[Rr][Ee][Ii][Dd]3/?",
       "dest": "/prep/simple/index.html"
+    },
+    {
+      "src": "/[Rr][Ee][Ii][Dd]4/?",
+      "dest": "/prep/grounded/index.html"
     },
     {
       "src": "/[Tt]alktest/?",

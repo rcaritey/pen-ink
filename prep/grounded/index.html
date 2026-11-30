@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Questions for your doctor — WellHeard test</title>
+<meta name="description" content="Type what's worrying you and get plain-language questions for your doctor, each linked to a medical study.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/prep/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pilot/pilot.css">
+<style>
+  /* Only what /pilot/pilot.css doesn't already have */
+  .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .disclaimer{margin-top:1.25rem;font-weight:700}
+  ol.qs{list-style:none;padding:0;margin:1rem 0 0;counter-reset:q}
+  ol.qs > li{counter-increment:q}
+  ol.qs .card{margin-top:1.25rem}
+  .q{margin:0;font-size:1.4rem;font-weight:700;line-height:1.4}
+  .q::before{content:counter(q) ". "}
+  .agree{display:flex;gap:.5rem;align-items:flex-start;margin-top:.75rem;font-size:1.1rem;color:var(--ink-soft)}
+  .agree .ic{flex:none;font-weight:700}
+  .card.flagged{border:2px solid var(--wine);border-left-width:8px}
+  .card.flagged .agree{color:var(--wine-dark);font-weight:700}
+  .sources{list-style:none;padding:0;margin:.75rem 0 0}
+  .sources li{margin:.5rem 0 0}
+  .sources a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+  .sources .about{display:block;font-size:1.05rem;color:var(--ink-soft)}
+  details{margin-top:2rem}
+  summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:700}
+  #status:empty{display:none}
+  #results h2:focus{outline:none}
+  #results h2:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Pen <b>&amp;</b> Ink</a>
+    <span class="muted">WellHeard · test version</span>
+  </header>
+
+  <main>
+    <p class="note disclaimer">These are questions to ask your doctor, not medical advice.</p>
+
+    <h1>Questions for your doctor</h1>
+    <p class="lead">Tell us what’s worrying you. We look up medical studies about it, and three different AIs suggest questions to ask. Each question links to the study it’s based on.</p>
+
+    <form id="ask" novalidate>
+      <div class="field" id="f-worry">
+        <label for="worry">What’s worrying you? (required)</label>
+        <span class="hint" id="worry-hint">Write it the way you’d say it. Names and phone numbers are taken out before anything is sent.</span>
+        <textarea id="worry" name="worry" rows="5" maxlength="2000" required aria-describedby="worry-hint worry-err"></textarea>
+        <p class="err" id="worry-err"></p>
+      </div>
+      <div class="actions">
+        <button class="btn" type="submit" id="go">Get my questions</button>
+      </div>
+      <p id="status" class="note" role="status" aria-live="polite"></p>
+      <div id="formerr" class="formerr" role="alert"></div>
+    </form>
+
+    <section id="results" hidden aria-labelledby="h-results">
+      <h2 id="h-results" tabindex="-1">Questions to ask</h2>
+      <p class="muted" id="summary"></p>
+      <ol class="qs" id="qs"></ol>
+      <details>
+        <summary>The studies the AIs were given</summary>
+        <ul class="sources" id="studies"></ul>
+      </details>
+      <div class="actions">
+        <button class="btn quiet" type="button" id="again">Ask about something else</button>
+      </div>
+      <p class="small muted" id="cost"></p>
+    </section>
+  </main>
+
+  <footer>
+    <p>These are questions to ask your doctor, not medical advice. If something feels urgent, call 911 or Health811 at 811.</p>
+  </footer>
+</div>
+<script src="/prep/grounded/grounded.js"></script>
+</body>
+</html>
