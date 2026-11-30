@@ -14,8 +14,12 @@
       let d = phone.value.replace(/\D/g, '');
       if (d.length === 11 && d[0] === '1') d = d.slice(1);
       d = d.slice(0, 10);
-      phone.value = d.length > 6 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
-        : d.length > 3 ? `(${d.slice(0, 3)}) ${d.slice(3)}` : d;
+      phone.value =
+        d.length > 6
+          ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`
+          : d.length > 3
+            ? `(${d.slice(0, 3)}) ${d.slice(3)}`
+            : d;
     });
   }
 
@@ -26,14 +30,18 @@
       e.preventDefault();
       $('f-email').hidden = false;
       const pe = $('pref-email');
-      if (pe) { pe.hidden = false; pe.querySelector('input').checked = true; }
+      if (pe) {
+        pe.hidden = false;
+        pe.querySelector('input').checked = true;
+      }
       $('phone').labels[0].textContent = 'Phone number';
       form.elements.email.focus();
     });
   }
 
   function setErr(name, msg) {
-    const f = $('f-' + name), e = $('e-' + name);
+    const f = $('f-' + name),
+      e = $('e-' + name);
     if (!f || !e) return false;
     f.classList.add('bad');
     e.textContent = msg;
@@ -58,8 +66,14 @@
     const out = {};
     for (const el of form.elements) {
       if (!el.name) continue;
-      if (el.type === 'radio') { if (el.checked) out[el.name] = el.value; continue; }
-      if (el.type === 'checkbox') { out[el.name] = el.checked ? 'yes' : ''; continue; }
+      if (el.type === 'radio') {
+        if (el.checked) out[el.name] = el.value;
+        continue;
+      }
+      if (el.type === 'checkbox') {
+        out[el.name] = el.checked ? 'yes' : '';
+        continue;
+      }
       out[el.name] = el.value;
     }
     return out;
@@ -72,9 +86,15 @@
       const d = (v.phone || '').replace(/\D/g, '');
       const emailOpen = !$('f-email').hidden;
       if (d && d.length !== 10) errs.push(['phone', 'Please enter all 10 digits, like (416) 555-0123.']);
-      else if (!d && !emailOpen) errs.push(['phone', 'Please add your phone number so Rama can text you. No phone? Tap “Use email instead” below.']);
-      else if (!d && emailOpen && !(v.email || '').trim()) errs.push(['email', 'Please add your email address, or a phone number above.']);
-      if ((v.email || '').trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim())) errs.push(['email', 'That email address doesn’t look right. Check it for typos.']);
+      else if (!d && !emailOpen)
+        errs.push([
+          'phone',
+          'Please add your phone number so Rama can text you. No phone? Tap “Use email instead” below.',
+        ]);
+      else if (!d && emailOpen && !(v.email || '').trim())
+        errs.push(['email', 'Please add your email address, or a phone number above.']);
+      if ((v.email || '').trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.email.trim()))
+        errs.push(['email', 'That email address doesn’t look right. Check it for typos.']);
       if (!v.role) errs.push(['role', 'Please tap the line that describes you.']);
       if (v.consent !== 'yes') errs.push(['consent', 'Please tick the box so Rama is allowed to contact you.']);
     }
@@ -94,7 +114,8 @@
       return;
     }
     sending = true;
-    const btn = $('send'), label = btn.textContent;
+    const btn = $('send'),
+      label = btn.textContent;
     btn.textContent = 'Sending…';
     try {
       const r = await fetch('/api/pilot', {
@@ -113,11 +134,15 @@
         t.focus({ preventScroll: true });
         return;
       }
-      if (data.field && setErr(data.field, data.error)) { focusField(data.field); return; }
+      if (data.field && setErr(data.field, data.error)) {
+        focusField(data.field);
+        return;
+      }
       throw new Error(data.error || '');
     } catch (err) {
       const box = $('formerr');
-      box.textContent = (err && err.message) || 'We couldn’t send that just now. Please try again, or text Rama at (416) 454-5597.';
+      box.textContent =
+        (err && err.message) || 'We couldn’t send that just now. Please try again, or text Rama at (416) 454-5597.';
       if (!/Rama/.test(box.textContent)) box.textContent += ' You can also text Rama at (416) 454-5597.';
       box.classList.add('show');
       box.focus();

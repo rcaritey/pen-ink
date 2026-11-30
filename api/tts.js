@@ -16,29 +16,50 @@ import { fromWellHeard, limited } from './_guard.js';
 const HD = 'en-CA-Liam:DragonHDOmniLatestNeural';
 // Lilly's candidates (Rama, 26 Nov: "Lilly is quite monotone"): Clara has no HD version, so these expressive HD
 // voices are offered, each with a standard twin to fall back on.
-const LILLY_HD = { 'en-US-Ava:DragonHDOmniLatestNeural': 'en-US-AvaNeural', 'en-US-Emma:DragonHDLatestNeural': 'en-US-EmmaNeural',
-  'en-US-Jenny:DragonHDLatestNeural': 'en-US-JennyNeural', 'en-US-Aria:DragonHDLatestNeural': 'en-US-AriaNeural' };
+const LILLY_HD = {
+  'en-US-Ava:DragonHDOmniLatestNeural': 'en-US-AvaNeural',
+  'en-US-Emma:DragonHDLatestNeural': 'en-US-EmmaNeural',
+  'en-US-Jenny:DragonHDLatestNeural': 'en-US-JennyNeural',
+  'en-US-Aria:DragonHDLatestNeural': 'en-US-AriaNeural',
+};
 // Reid's candidates (Rama, 26 Nov: "more options for Reid's voice"): expressive male HD voices offered in Canada Central
-const REID_HD = { 'en-US-Andrew:DragonHDLatestNeural': 'en-US-AndrewNeural', 'en-US-Andrew:DragonHDOmniLatestNeural': 'en-US-AndrewNeural',
-  'en-US-Brian:DragonHDLatestNeural': 'en-US-BrianNeural', 'en-US-Davis:DragonHDLatestNeural': 'en-US-DavisNeural', 'en-US-Steffan:DragonHDLatestNeural': 'en-US-SteffanNeural',
-  'en-US-Caleb:DragonHDOmniLatestNeural': 'en-US-AndrewNeural', 'en-US-Lewis:DragonHDOmniLatestNeural': 'en-US-AndrewNeural' };
+const REID_HD = {
+  'en-US-Andrew:DragonHDLatestNeural': 'en-US-AndrewNeural',
+  'en-US-Andrew:DragonHDOmniLatestNeural': 'en-US-AndrewNeural',
+  'en-US-Brian:DragonHDLatestNeural': 'en-US-BrianNeural',
+  'en-US-Davis:DragonHDLatestNeural': 'en-US-DavisNeural',
+  'en-US-Steffan:DragonHDLatestNeural': 'en-US-SteffanNeural',
+  'en-US-Caleb:DragonHDOmniLatestNeural': 'en-US-AndrewNeural',
+  'en-US-Lewis:DragonHDOmniLatestNeural': 'en-US-AndrewNeural',
+};
 const TWIN = Object.assign({ [HD]: 'en-CA-LiamNeural' }, LILLY_HD, REID_HD);
 const DEFAULT_VOICE = HD;
 const VOICES = {
   [HD]: 'en-CA',
-  'en-CA-ClaraNeural': 'en-CA', 'en-CA-LiamNeural': 'en-CA',
-  'en-US-AvaNeural': 'en-US', 'en-US-AndrewNeural': 'en-US',
-  'fr-CA-SylvieNeural': 'fr-CA', 'fr-CA-ThierryNeural': 'fr-CA', 'fr-CA-AntoineNeural': 'fr-CA',
-  'fr-FR-DeniseNeural': 'fr-FR', 'fr-FR-HenriNeural': 'fr-FR',
+  'en-CA-ClaraNeural': 'en-CA',
+  'en-CA-LiamNeural': 'en-CA',
+  'en-US-AvaNeural': 'en-US',
+  'en-US-AndrewNeural': 'en-US',
+  'fr-CA-SylvieNeural': 'fr-CA',
+  'fr-CA-ThierryNeural': 'fr-CA',
+  'fr-CA-AntoineNeural': 'fr-CA',
+  'fr-FR-DeniseNeural': 'fr-FR',
+  'fr-FR-HenriNeural': 'fr-FR',
 };
-Object.entries(Object.assign({}, LILLY_HD, REID_HD)).forEach(([v, twin]) => { VOICES[v] = 'en-US'; VOICES[twin] = 'en-US'; });
+Object.entries(Object.assign({}, LILLY_HD, REID_HD)).forEach(([v, twin]) => {
+  VOICES[v] = 'en-US';
+  VOICES[twin] = 'en-US';
+});
 // every language's own voice, plus the multilingual voice as a fallback
-Object.values(LANGS).forEach(([, locale, v]) => { if (!VOICES[v]) VOICES[v] = locale; });
+Object.values(LANGS).forEach(([, locale, v]) => {
+  if (!VOICES[v]) VOICES[v] = locale;
+});
 VOICES[MULTI] = 'en-US';
 const MAX = 1500;
 
-const isHd = v => /:DragonHD/i.test(v);
-const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+const isHd = (v) => /:DragonHD/i.test(v);
+const esc = (s) =>
+  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 
 export default async function handler(req, res) {
   const key = process.env.AZURE_SPEECH_KEY;
@@ -53,12 +74,19 @@ export default async function handler(req, res) {
   // GET ?voices=1: which female English/French voices this region offers, and their speaking styles (no user data)
   if (req.method === 'GET' && req.query && req.query.voices) {
     if (!key) return res.status(200).json({ on: false });
-    const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/voices/list`, { headers: { 'Ocp-Apim-Subscription-Key': key } }).catch(() => null);
+    const r = await fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/voices/list`, {
+      headers: { 'Ocp-Apim-Subscription-Key': key },
+    }).catch(() => null);
     if (!r || !r.ok) return res.status(502).json({ error: 'list', status: r ? r.status : 0 });
     const all = await r.json();
     const g = req.query.voices === 'male' ? 'Male' : 'Female';
-    return res.status(200).json(all.filter((v) => /^(en-CA|en-US|fr-CA)$/.test(v.Locale) && v.Gender === g)
-      .map((v) => ({ name: v.ShortName, type: v.VoiceType, styles: v.StyleList || [] })));
+    return res
+      .status(200)
+      .json(
+        all
+          .filter((v) => /^(en-CA|en-US|fr-CA)$/.test(v.Locale) && v.Gender === g)
+          .map((v) => ({ name: v.ShortName, type: v.VoiceType, styles: v.StyleList || [] })),
+      );
   }
   if (req.method === 'GET') return res.status(200).json({ on: !!key });
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' });
@@ -67,8 +95,16 @@ export default async function handler(req, res) {
   if (limited(req, 'tts', 300)) return res.status(429).json({ error: 'busy' });
 
   let body = req.body;
-  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
-  const text = String((body && body.text) || '').trim().slice(0, MAX);
+  if (typeof body === 'string') {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      body = {};
+    }
+  }
+  const text = String((body && body.text) || '')
+    .trim()
+    .slice(0, MAX);
   let voice = VOICES[body && body.voice] ? body.voice : DEFAULT_VOICE;
   // "Slower" voice setting: HD voices ignore speed, so use the standard twin and slow it down.
   const slow = !!(body && body.slow);
@@ -80,11 +116,23 @@ export default async function handler(req, res) {
 
   try {
     let r = await synth(key, region, text, voice, slow, undefined, mood).catch(() => null);
-    if ((!r || !r.ok) && mood !== 'plain' && isHd(voice)) { console.error('tts style refused', r && r.status); r = await synth(key, region, text, voice, slow).catch(() => null); }   // a style it won't take: same voice, no style
-    if ((!r || !r.ok) && TWIN[voice]) { console.error('tts hd unavailable', r && r.status); r = await synth(key, region, text, TWIN[voice], slow); }
+    if ((!r || !r.ok) && mood !== 'plain' && isHd(voice)) {
+      console.error('tts style refused', r && r.status);
+      r = await synth(key, region, text, voice, slow).catch(() => null);
+    } // a style it won't take: same voice, no style
+    if ((!r || !r.ok) && TWIN[voice]) {
+      console.error('tts hd unavailable', r && r.status);
+      r = await synth(key, region, text, TWIN[voice], slow);
+    }
     // a language's own voice isn't available in this region: the multilingual voice reads it instead
-    if ((!r || !r.ok) && VOICES[voice] && !/^en-/.test(VOICES[voice])) { console.error('tts voice unavailable', voice, r && r.status); r = await synth(key, region, text, MULTI, slow, VOICES[voice]).catch(() => null); }
-    if (!r || !r.ok) { console.error('tts upstream', r && r.status); return res.status(502).json({ error: 'upstream' }); }
+    if ((!r || !r.ok) && VOICES[voice] && !/^en-/.test(VOICES[voice])) {
+      console.error('tts voice unavailable', voice, r && r.status);
+      r = await synth(key, region, text, MULTI, slow, VOICES[voice]).catch(() => null);
+    }
+    if (!r || !r.ok) {
+      console.error('tts upstream', r && r.status);
+      return res.status(502).json({ error: 'upstream' });
+    }
     const buf = Buffer.from(await r.arrayBuffer());
     res.setHeader('Content-Type', 'audio/mpeg');
     return res.status(200).send(buf);
@@ -101,7 +149,8 @@ function sayRight(t, hd) {
   const AFTER = '(this|the|that|these|it|them|to|aloud|out|your|my|our|what|every|each|back|again|everything)';
   const readRe = new RegExp('\\b([Rr])ead(?=\\s+' + AFTER + '\\b)', 'g');
   const recRe = new RegExp('\\b([Rr])ecord(?=\\s+' + AFTER + '\\b)', 'g');
-  return t.replace(readRe, (m, r) => (hd ? r + 'eed' : `<phoneme alphabet="ipa" ph="ɹiːd">${m}</phoneme>`))
+  return t
+    .replace(readRe, (m, r) => (hd ? r + 'eed' : `<phoneme alphabet="ipa" ph="ɹiːd">${m}</phoneme>`))
     .replace(recRe, (m, r) => (hd ? r + 'e-cord' : `<phoneme alphabet="ipa" ph="ɹɪˈkɔːɹd">${m}</phoneme>`));
 }
 
@@ -112,8 +161,10 @@ function synth(key, region, text, voice, slow, readAs, mood) {
   const said = /^en-/.test(voice) ? sayRight(esc(text), isHd(voice)) : esc(text);
   let inner = isHd(voice) ? said : `<prosody rate="${slow ? '-22%' : '-8%'}">${said}</prosody>`;
   if (readAs) inner = `<lang xml:lang="${readAs}">${inner}</lang>`;
-  if (mood && STYLE[mood] && isHd(voice)) inner = `<mstts:express-as style="${STYLE[mood]}">${inner}</mstts:express-as>`;
-  const ssml = `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="${VOICES[voice]}">` +
+  if (mood && STYLE[mood] && isHd(voice))
+    inner = `<mstts:express-as style="${STYLE[mood]}">${inner}</mstts:express-as>`;
+  const ssml =
+    `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="http://www.w3.org/2001/mstts" xml:lang="${VOICES[voice]}">` +
     `<voice name="${voice}">${inner}</voice></speak>`;
   return fetch(`https://${region}.tts.speech.microsoft.com/cognitiveservices/v1`, {
     method: 'POST',

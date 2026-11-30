@@ -83,7 +83,5 @@
       "handle": "filesystem"
     }
   ],
-  "regions": [
-    "yul1"
-  ]
+  "regions": ["yul1"]
 }

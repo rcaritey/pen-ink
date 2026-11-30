@@ -21,20 +21,40 @@ const SB_URL = process.env.SUPABASE_URL || 'https://buakvwobwfumigpzvldu.supabas
 const SB_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_6qM-aV6OMArnRiCvD-y5vA_a99ssg-q';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
-const addrOf = (v) => { const m = String(v || '').match(/<([^>]+)>/); return (m ? m[1] : String(v || '')).trim(); };
+const addrOf = (v) => {
+  const m = String(v || '').match(/<([^>]+)>/);
+  return (m ? m[1] : String(v || '')).trim();
+};
 const FROM_ADDR = addrOf(process.env.CONTACT_FROM) || 'forms@pen-ink.ca';
 const RAMA_EMAIL = process.env.CONTACT_TO || 'hello@pen-ink.ca';
 const RAMA_SMS = process.env.ALERT_SMS_TO || '+14164545597';
 
-const ROLES = { patient: 'Patient', caregiver: 'Caregiver or family member', both: 'Both', clinician: 'Clinician', other: 'Other' };
+const ROLES = {
+  patient: 'Patient',
+  caregiver: 'Caregiver or family member',
+  both: 'Both',
+  clinician: 'Clinician',
+  other: 'Other',
+};
 const PREFS = { text: 'Text', call: 'Phone call', email: 'Email' };
-const DEVICES = { iphone: 'iPhone', android: 'Android phone', ipad: 'iPad or tablet', computer: 'Computer', not_sure: 'Not sure' };
+const DEVICES = {
+  iphone: 'iPhone',
+  android: 'Android phone',
+  ipad: 'iPad or tablet',
+  computer: 'Computer',
+  not_sure: 'Not sure',
+};
 const RECORDING = { worked: 'Worked', problem: 'Had a problem', did_not_try: 'Didn’t try' };
 const AGAIN = { yes: 'Yes', maybe: 'Maybe', no: 'No' };
 
-const clean = (v, max) => typeof v === 'string'
-  ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max)
-  : '';
+const clean = (v, max) =>
+  typeof v === 'string'
+    ? v
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+        .replace(/[ \t]+/g, ' ')
+        .trim()
+        .slice(0, max)
+    : '';
 const oneLine = (v) => v.replace(/[\r\n]+/g, ' ').trim();
 const looksLikeEmail = (v) => /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]{2,}$/.test(v);
 const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -47,7 +67,10 @@ function phoneDigits(v) {
 }
 // Pen & Ink convention: (416) 454-5597
 const showPhone = (d) => (d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : d);
-const rating = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
+const rating = (v) => {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null;
+};
 
 function parseBody(req) {
   const b = req.body;
@@ -55,7 +78,13 @@ function parseBody(req) {
   if (typeof b === 'object') return b;
   if (typeof b === 'string') {
     const raw = b.trim();
-    if (raw.startsWith('{')) { try { return JSON.parse(raw); } catch { return {}; } }
+    if (raw.startsWith('{')) {
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    }
     return Object.fromEntries(new URLSearchParams(raw));
   }
   return {};
@@ -77,11 +106,21 @@ async function rpc(fn, args) {
 }
 
 async function email({ to, subject, text, html, replyTo }) {
-  if (!process.env.RESEND_API_KEY) { console.error('pilot: RESEND_API_KEY is not set'); return false; }
+  if (!process.env.RESEND_API_KEY) {
+    console.error('pilot: RESEND_API_KEY is not set');
+    return false;
+  }
   const r = await fetch(RESEND_ENDPOINT, {
     method: 'POST',
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: `WellHeard pilot <${FROM_ADDR}>`, to: [to], subject, text, ...(html ? { html } : {}), ...(replyTo ? { reply_to: replyTo } : {}) }),
+    body: JSON.stringify({
+      from: `WellHeard pilot <${FROM_ADDR}>`,
+      to: [to],
+      subject,
+      text,
+      ...(html ? { html } : {}),
+      ...(replyTo ? { reply_to: replyTo } : {}),
+    }),
   });
   if (!r.ok) console.error('pilot: Resend rejected an email', r.status);
   return r.ok;
@@ -89,11 +128,16 @@ async function email({ to, subject, text, html, replyTo }) {
 
 // Rama's text alert. Short on purpose: no health details ever go in it.
 async function textRama(body) {
-  const sid = process.env.TWILIO_ACCOUNT_SID, token = process.env.TWILIO_AUTH_TOKEN, from = process.env.TWILIO_FROM;
+  const sid = process.env.TWILIO_ACCOUNT_SID,
+    token = process.env.TWILIO_AUTH_TOKEN,
+    from = process.env.TWILIO_FROM;
   if (sid && token && from) {
     const r = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
       method: 'POST',
-      headers: { Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        Authorization: 'Basic ' + Buffer.from(`${sid}:${token}`).toString('base64'),
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
       body: new URLSearchParams({ To: RAMA_SMS, From: from, Body: body }).toString(),
     });
     if (!r.ok) console.error('pilot: Twilio rejected the text', r.status);
@@ -138,7 +182,10 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
   if (!fromWellHeard(req)) return res.status(403).json({ ok: false, error: 'Please use the form on pen-ink.ca.' });
-  if (limited(req, 'pilot', 8)) return res.status(429).json({ ok: false, error: 'Too many tries. Please wait a few minutes, or text Rama at (416) 454-5597.' });
+  if (limited(req, 'pilot', 8))
+    return res
+      .status(429)
+      .json({ ok: false, error: 'Too many tries. Please wait a few minutes, or text Rama at (416) 454-5597.' });
 
   const f = parseBody(req);
   if (clean(f.company, 200)) return res.status(200).json({ ok: true }); // honeypot
@@ -155,23 +202,53 @@ export default async function handler(req, res) {
       const role = pick(f.role, ROLES, '');
       const pref = pick(f.contact_pref, PREFS, 'text');
       if (!role) return res.status(400).json({ ok: false, field: 'role', error: 'Please choose who you are.' });
-      if (phone && phone.length !== 10) return res.status(400).json({ ok: false, field: 'phone', error: 'Please enter a 10-digit phone number, like (416) 555-0123.' });
-      if (mail && !looksLikeEmail(mail)) return res.status(400).json({ ok: false, field: 'email', error: 'That email address doesn’t look right. Check it, or leave it empty.' });
-      if (!phone && !mail) return res.status(400).json({ ok: false, field: 'phone', error: 'Please add a phone number or an email, so Rama can reach you.' });
-      if (pref === 'email' && !mail) return res.status(400).json({ ok: false, field: 'email', error: 'You chose email — please add your email address.' });
-      if (pref !== 'email' && !phone) return res.status(400).json({ ok: false, field: 'phone', error: 'You chose a text or call — please add your phone number.' });
-      if (f.consent !== true && f.consent !== 'yes' && f.consent !== 'on') return res.status(400).json({ ok: false, field: 'consent', error: 'Please tick the box to say it’s OK for Rama to contact you.' });
+      if (phone && phone.length !== 10)
+        return res
+          .status(400)
+          .json({ ok: false, field: 'phone', error: 'Please enter a 10-digit phone number, like (416) 555-0123.' });
+      if (mail && !looksLikeEmail(mail))
+        return res
+          .status(400)
+          .json({
+            ok: false,
+            field: 'email',
+            error: 'That email address doesn’t look right. Check it, or leave it empty.',
+          });
+      if (!phone && !mail)
+        return res
+          .status(400)
+          .json({ ok: false, field: 'phone', error: 'Please add a phone number or an email, so Rama can reach you.' });
+      if (pref === 'email' && !mail)
+        return res
+          .status(400)
+          .json({ ok: false, field: 'email', error: 'You chose email — please add your email address.' });
+      if (pref !== 'email' && !phone)
+        return res
+          .status(400)
+          .json({ ok: false, field: 'phone', error: 'You chose a text or call — please add your phone number.' });
+      if (f.consent !== true && f.consent !== 'yes' && f.consent !== 'on')
+        return res
+          .status(400)
+          .json({ ok: false, field: 'consent', error: 'Please tick the box to say it’s OK for Rama to contact you.' });
 
       const row = {
-        p_first_name: first, p_last_name: last, p_phone: phone, p_email: mail, p_role: role,
-        p_contact_pref: pref, p_device: pick(f.device, DEVICES, 'not_sure'),
-        p_next_appointment: oneLine(clean(f.next_appointment, 120)), p_heard_from: oneLine(clean(f.heard_from, 120)),
+        p_first_name: first,
+        p_last_name: last,
+        p_phone: phone,
+        p_email: mail,
+        p_role: role,
+        p_contact_pref: pref,
+        p_device: pick(f.device, DEVICES, 'not_sure'),
+        p_next_appointment: oneLine(clean(f.next_appointment, 120)),
+        p_heard_from: oneLine(clean(f.heard_from, 120)),
         p_setup_needs: clean(f.setup_needs, 500),
       };
       await rpc('wh_pilot_join', row);
 
       const reach = pref === 'email' ? mail : showPhone(phone);
-      const sms = `WellHeard pilot: ${first} ${last}`.trim() + ` signed up (${ROLES[role]}). Prefers ${PREFS[pref].toLowerCase()}: ${reach}.`;
+      const sms =
+        `WellHeard pilot: ${first} ${last}`.trim() +
+        ` signed up (${ROLES[role]}). Prefers ${PREFS[pref].toLowerCase()}: ${reach}.`;
       const lines = [
         `Name: ${first} ${last}`.trim(),
         `Who: ${ROLES[role]}`,
@@ -187,8 +264,15 @@ export default async function handler(req, res) {
       ];
       await Promise.allSettled([
         textRama(sms),
-        email({ to: RAMA_EMAIL, subject: `WellHeard pilot sign-up — ${oneLine(`${first} ${last}`)}`, text: lines.join('\n'), replyTo: mail || undefined }),
-        mail ? email({ to: mail, subject: 'Welcome to the WellHeard pilot', ...welcomeEmail(first), replyTo: RAMA_EMAIL }) : null,
+        email({
+          to: RAMA_EMAIL,
+          subject: `WellHeard pilot sign-up — ${oneLine(`${first} ${last}`)}`,
+          text: lines.join('\n'),
+          replyTo: mail || undefined,
+        }),
+        mail
+          ? email({ to: mail, subject: 'Welcome to the WellHeard pilot', ...welcomeEmail(first), replyTo: RAMA_EMAIL })
+          : null,
       ]);
       return res.status(200).json({ ok: true });
     }
@@ -196,13 +280,21 @@ export default async function handler(req, res) {
     // feedback
     const contact = oneLine(clean(f.contact, 200));
     const row = {
-      p_first_name: first, p_contact: contact, p_visit_kind: oneLine(clean(f.visit_kind, 120)),
-      p_prepare_helpful: rating(f.prepare_helpful), p_recording: pick(f.recording, RECORDING, 'did_not_try'),
-      p_summary_clear: rating(f.summary_clear), p_most_useful: clean(f.most_useful, 2000), p_hardest: clean(f.hardest, 2000),
-      p_use_again: pick(f.use_again, AGAIN, 'maybe'), p_ok_to_call: f.ok_to_call === true || f.ok_to_call === 'yes' || f.ok_to_call === 'on',
+      p_first_name: first,
+      p_contact: contact,
+      p_visit_kind: oneLine(clean(f.visit_kind, 120)),
+      p_prepare_helpful: rating(f.prepare_helpful),
+      p_recording: pick(f.recording, RECORDING, 'did_not_try'),
+      p_summary_clear: rating(f.summary_clear),
+      p_most_useful: clean(f.most_useful, 2000),
+      p_hardest: clean(f.hardest, 2000),
+      p_use_again: pick(f.use_again, AGAIN, 'maybe'),
+      p_ok_to_call: f.ok_to_call === true || f.ok_to_call === 'yes' || f.ok_to_call === 'on',
     };
     await rpc('wh_pilot_feedback_add', row);
-    const sms = `WellHeard feedback from ${first}: use again? ${AGAIN[row.p_use_again]}. Recording: ${RECORDING[row.p_recording]}.` + (row.p_ok_to_call ? ' OK to call.' : '');
+    const sms =
+      `WellHeard feedback from ${first}: use again? ${AGAIN[row.p_use_again]}. Recording: ${RECORDING[row.p_recording]}.` +
+      (row.p_ok_to_call ? ' OK to call.' : '');
     const lines = [
       `From: ${first}${contact ? ` (${contact})` : ''}`,
       `Visit: ${row.p_visit_kind || '—'}`,
@@ -211,7 +303,12 @@ export default async function handler(req, res) {
       `Summary was clear (1–5): ${row.p_summary_clear ?? '—'}`,
       `Would use again: ${AGAIN[row.p_use_again]}`,
       `OK to call: ${row.p_ok_to_call ? 'Yes' : 'No'}`,
-      '', 'Most useful:', row.p_most_useful || '—', '', 'Hardest or most confusing:', row.p_hardest || '—',
+      '',
+      'Most useful:',
+      row.p_most_useful || '—',
+      '',
+      'Hardest or most confusing:',
+      row.p_hardest || '—',
     ];
     await Promise.allSettled([
       textRama(sms),
@@ -220,6 +317,11 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true });
   } catch (error) {
     console.error('pilot: save failed', error.message);
-    return res.status(error.busy ? 429 : 502).json({ ok: false, error: 'We couldn’t save that just now. Please try again in a minute, or text Rama at (416) 454-5597.' });
+    return res
+      .status(error.busy ? 429 : 502)
+      .json({
+        ok: false,
+        error: 'We couldn’t save that just now. Please try again in a minute, or text Rama at (416) 454-5597.',
+      });
   }
 }

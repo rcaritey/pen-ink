@@ -27,11 +27,7 @@ function looksLikeEmail(value) {
 }
 
 function escapeHtml(value) {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 // Strip CR/LF so a hostile value can't inject extra headers via Reply-To.
@@ -67,17 +63,13 @@ export default async function handler(req, res) {
   // The client script sets this header; a plain no-JS form post will not.
   const wantsJson = req.headers['x-requested-with'] === 'fetch';
   const fail = (status, error) =>
-    wantsJson
-      ? res.status(status).json({ ok: false, error })
-      : res.redirect(303, `/?sent=error#contact`);
+    wantsJson ? res.status(status).json({ ok: false, error }) : res.redirect(303, `/?sent=error#contact`);
 
   const fields = parseBody(req);
 
   // Honeypot. Real people never see this field; bots fill everything in.
   if (clean(fields.company, 200)) {
-    return wantsJson
-      ? res.status(200).json({ ok: true })
-      : res.redirect(303, '/?sent=1#contact');
+    return wantsJson ? res.status(200).json({ ok: true }) : res.redirect(303, '/?sent=1#contact');
   }
 
   const name = clean(fields.name, LIMITS.name);
@@ -94,14 +86,7 @@ export default async function handler(req, res) {
   }
 
   const subject = `Pen & Ink enquiry — ${headerSafe(name)}`;
-  const text = [
-    `From: ${name} <${email}>`,
-    '',
-    message,
-    '',
-    '—',
-    'Sent from the pen-ink.ca contact form.',
-  ].join('\n');
+  const text = [`From: ${name} <${email}>`, '', message, '', '—', 'Sent from the pen-ink.ca contact form.'].join('\n');
 
   const html = `
     <div style="font-family:Georgia,serif;font-size:16px;line-height:1.5;color:#1B1814">
@@ -138,7 +123,5 @@ export default async function handler(req, res) {
     return fail(502, 'We could not send that just now. Please email hello@pen-ink.ca directly.');
   }
 
-  return wantsJson
-    ? res.status(200).json({ ok: true })
-    : res.redirect(303, '/?sent=1#contact');
+  return wantsJson ? res.status(200).json({ ok: true }) : res.redirect(303, '/?sent=1#contact');
 }

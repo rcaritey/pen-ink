@@ -17,8 +17,16 @@ const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 const MODEL = process.env.PREP_MODEL || 'claude-sonnet-5-5';
 
 const LIMITS = {
-  seeing: 200, purpose: 500, conditions: 2000, team: 1000, changes: 2000,
-  allergies: 500, story: 6000, item: 400, list: 30, detail: 600,
+  seeing: 200,
+  purpose: 500,
+  conditions: 2000,
+  team: 1000,
+  changes: 2000,
+  allergies: 500,
+  story: 6000,
+  item: 400,
+  list: 30,
+  detail: 600,
 };
 
 const SYSTEM = `You help patients and their families prepare for medical appointments in Ontario, Canada.
@@ -69,25 +77,42 @@ Reply with JSON only, no other text, in exactly this shape:
 
 function clean(value, max) {
   if (typeof value !== 'string') return '';
-  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, max);
+  return value
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, max);
 }
 // Reid remembers the conversation (Rama, 26 Nov: "make Reid smarter — conversation"): the last few things said
 // both ways, and what the patient has already told the app, so he can follow "like I said", "the same one" and
 // refer back naturally instead of starting from nothing each time.
 function convo(body) {
-  const hist = (Array.isArray(body.history) ? body.history : []).slice(-10).map((x) => clean(x, 240)).filter(Boolean);
-  const known = (Array.isArray(body.known) ? body.known : []).slice(-10).map((x) => clean(x, 240)).filter(Boolean);
-  return (hist.length ? `Conversation so far (oldest first):\n${hist.join('\n')}\n` : '') + (known.length ? `What they have already told the app:\n${known.join('\n')}\n` : '');
+  const hist = (Array.isArray(body.history) ? body.history : [])
+    .slice(-10)
+    .map((x) => clean(x, 240))
+    .filter(Boolean);
+  const known = (Array.isArray(body.known) ? body.known : [])
+    .slice(-10)
+    .map((x) => clean(x, 240))
+    .filter(Boolean);
+  return (
+    (hist.length ? `Conversation so far (oldest first):\n${hist.join('\n')}\n` : '') +
+    (known.length ? `What they have already told the app:\n${known.join('\n')}\n` : '')
+  );
 }
 
 function cleanList(value, max = LIMITS.list) {
   if (!Array.isArray(value)) return [];
-  return value.slice(-max).map((v) => clean(v, LIMITS.item)).filter(Boolean);
+  return value
+    .slice(-max)
+    .map((v) => clean(v, LIMITS.item))
+    .filter(Boolean);
 }
 
 function buildPrompt(p) {
   const lines = [];
-  const add = (label, text) => { if (text) lines.push(`## ${label}\n${text}`); };
+  const add = (label, text) => {
+    if (text) lines.push(`## ${label}\n${text}`);
+  };
   add('Seeing', p.seeing);
   add('Appointment is for', p.purpose);
   add('What they want to get out of this appointment', p.goal);
@@ -102,8 +127,21 @@ function buildPrompt(p) {
   add('What they plan to tell the doctor', p.tell.length ? p.tell.map((t) => `- ${t}`).join('\n') : '');
   add('Questions they already have', p.ask.length ? p.ask.map((t) => `- ${t}`).join('\n') : '');
   add('Questions already asked', p.asked.length ? p.asked.map((t) => `- ${t}`).join('\n') : '');
-  add('Past visits (newest first)', (p.history || []).map((h) => [`- ${h.when || 'Earlier'}${h.who ? ', with ' + h.who : ''}${h.about ? ': ' + h.about : ''}`,
-    h.said ? `  What the doctor said: ${h.said}` : '', h.todo ? `  Next steps they were given: ${h.todo}` : '', h.asked ? `  Questions they asked then: ${h.asked}` : ''].filter(Boolean).join('\n')).join('\n'));
+  add(
+    'Past visits (newest first)',
+    (p.history || [])
+      .map((h) =>
+        [
+          `- ${h.when || 'Earlier'}${h.who ? ', with ' + h.who : ''}${h.about ? ': ' + h.about : ''}`,
+          h.said ? `  What the doctor said: ${h.said}` : '',
+          h.todo ? `  Next steps they were given: ${h.todo}` : '',
+          h.asked ? `  Questions they asked then: ${h.asked}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      )
+      .join('\n'),
+  );
   return lines.join('\n\n');
 }
 
@@ -118,23 +156,39 @@ const QUESTION_SCHEMA = {
         type: 'object',
         properties: {
           q: { type: 'string', description: 'The question, in plain words.' },
-          why: { type: 'string', description: 'Suggestions: why it matters, under 20 words. Empty string in the interview.' },
-          label: { type: 'string', description: 'Interview: 2 to 5 words naming the fact for the doctor. Empty string for suggestions.' },
+          why: {
+            type: 'string',
+            description: 'Suggestions: why it matters, under 20 words. Empty string in the interview.',
+          },
+          label: {
+            type: 'string',
+            description: 'Interview: 2 to 5 words naming the fact for the doctor. Empty string for suggestions.',
+          },
         },
         required: ['q', 'why', 'label'],
         additionalProperties: false,
       },
     },
-    urgent: { type: 'string', enum: ['none', 'now', 'today'], description: 'now = what they describe could be an emergency (call 911); today = worrying, should be seen or call Health811 today; none = otherwise.' },
-    urgentWhy: { type: 'string', description: 'If urgent is now or today: under 15 plain words naming the warning sign they mentioned, without diagnosing. Else empty string.' },
+    urgent: {
+      type: 'string',
+      enum: ['none', 'now', 'today'],
+      description:
+        'now = what they describe could be an emergency (call 911); today = worrying, should be seen or call Health811 today; none = otherwise.',
+    },
+    urgentWhy: {
+      type: 'string',
+      description:
+        'If urgent is now or today: under 15 plain words naming the warning sign they mentioned, without diagnosing. Else empty string.',
+    },
   },
   required: ['questions', 'urgent', 'urgentWhy'],
   additionalProperties: false,
 };
-const tidy = (list) => (Array.isArray(list) ? list : [])
-  .map((x) => ({ q: clean(x && x.q, 300), why: clean(x && x.why, 200), label: clean(x && x.label, 60) }))
-  .filter((x) => x.q)
-  .slice(0, 10);
+const tidy = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((x) => ({ q: clean(x && x.q, 300), why: clean(x && x.why, 200), label: clean(x && x.label, 60) }))
+    .filter((x) => x.q)
+    .slice(0, 10);
 
 // Fallback for any plain-text reply: find the JSON object in it (kept for reference; askClaude now handles this).
 function parseQuestions(text) {
@@ -228,7 +282,11 @@ Write in the language given.`;
 
 const VAGUE_SCHEMA = {
   type: 'object',
-  properties: { unclear: { type: 'boolean' }, ask: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } },
+  properties: {
+    unclear: { type: 'boolean' },
+    ask: { type: 'string' },
+    options: { type: 'array', items: { type: 'string' } },
+  },
   required: ['unclear', 'ask', 'options'],
   additionalProperties: false,
 };
@@ -263,7 +321,24 @@ You may also get the conversation so far and what they've already told the app. 
 const INTENT_SCHEMA = {
   type: 'object',
   properties: {
-    action: { type: 'string', enum: ['repeat', 'next', 'back', 'explain', 'read_screen', 'pause', 'erase', 'slower', 'faster', 'tap', 'answer', 'ask', 'reply'] },
+    action: {
+      type: 'string',
+      enum: [
+        'repeat',
+        'next',
+        'back',
+        'explain',
+        'read_screen',
+        'pause',
+        'erase',
+        'slower',
+        'faster',
+        'tap',
+        'answer',
+        'ask',
+        'reply',
+      ],
+    },
     tap: { type: 'integer' },
     reply: { type: 'string' },
   },
@@ -289,8 +364,24 @@ Rules:
 const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
-    fixes: { type: 'array', items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: false } },
-    strays: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, why: { type: 'string' } }, required: ['text', 'why'], additionalProperties: false } },
+    fixes: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { from: { type: 'string' }, to: { type: 'string' } },
+        required: ['from', 'to'],
+        additionalProperties: false,
+      },
+    },
+    strays: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { text: { type: 'string' }, why: { type: 'string' } },
+        required: ['text', 'why'],
+        additionalProperties: false,
+      },
+    },
   },
   required: ['fixes', 'strays'],
   additionalProperties: false,
@@ -307,7 +398,17 @@ If nothing plausible, return an empty list. Never invent a medicine that doesn't
 
 const MEDNAME_SCHEMA = {
   type: 'object',
-  properties: { candidates: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, dose: { type: 'string' } }, required: ['name', 'dose'], additionalProperties: false } } },
+  properties: {
+    candidates: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, dose: { type: 'string' } },
+        required: ['name', 'dose'],
+        additionalProperties: false,
+      },
+    },
+  },
   required: ['candidates'],
   additionalProperties: false,
 };
@@ -340,7 +441,12 @@ const TIDY_SCHEMA = {
   properties: {
     items: {
       type: 'array',
-      items: { type: 'object', properties: { t: { type: 'string' }, b: { type: 'string' }, x: { type: 'boolean' } }, required: ['t', 'b', 'x'], additionalProperties: false },
+      items: {
+        type: 'object',
+        properties: { t: { type: 'string' }, b: { type: 'string' }, x: { type: 'boolean' } },
+        required: ['t', 'b', 'x'],
+        additionalProperties: false,
+      },
     },
     meds: { type: 'array', items: { type: 'string' } },
   },
@@ -371,19 +477,58 @@ Rules, most important first:
 const RECAP_SCHEMA = {
   type: 'object',
   properties: {
-    answers: { type: 'array', items: { type: 'object', properties: { q: { type: 'string' }, a: { type: 'string' }, how: { type: 'string', enum: ['yes', 'part', 'no'] } }, required: ['q', 'a', 'how'], additionalProperties: false } },
+    answers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          q: { type: 'string' },
+          a: { type: 'string' },
+          how: { type: 'string', enum: ['yes', 'part', 'no'] },
+        },
+        required: ['q', 'a', 'how'],
+        additionalProperties: false,
+      },
+    },
     said: { type: 'string' },
     also: { type: 'array', items: { type: 'string' } },
     todo: { type: 'array', items: { type: 'string' } },
-    nextWith: { type: 'string' }, nextWhen: { type: 'string' }, nextDate: { type: 'string' }, nextTime: { type: 'string' },
+    nextWith: { type: 'string' },
+    nextWhen: { type: 'string' },
+    nextDate: { type: 'string' },
+    nextTime: { type: 'string' },
     contact: { type: 'string' },
     saidFrom: { type: 'array', items: { type: 'array', items: { type: 'integer' } } },
-    medChanges: { type: 'array', items: { type: 'object', properties: {
-      name: { type: 'string' }, change: { type: 'string', enum: ['start', 'stop', 'change'] }, dose: { type: 'string' },
-      times: { type: 'array', items: { type: 'string', enum: ['am', 'noon', 'pm', 'bed'] } }, howOften: { type: 'string' },
-      from: { type: 'array', items: { type: 'integer' } } }, required: ['name', 'change', 'dose', 'times', 'howOften', 'from'], additionalProperties: false } },
+    medChanges: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          change: { type: 'string', enum: ['start', 'stop', 'change'] },
+          dose: { type: 'string' },
+          times: { type: 'array', items: { type: 'string', enum: ['am', 'noon', 'pm', 'bed'] } },
+          howOften: { type: 'string' },
+          from: { type: 'array', items: { type: 'integer' } },
+        },
+        required: ['name', 'change', 'dose', 'times', 'howOften', 'from'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['answers', 'said', 'also', 'todo', 'nextWith', 'nextWhen', 'nextDate', 'nextTime', 'contact', 'saidFrom', 'medChanges'],
+  required: [
+    'answers',
+    'said',
+    'also',
+    'todo',
+    'nextWith',
+    'nextWhen',
+    'nextDate',
+    'nextTime',
+    'contact',
+    'saidFrom',
+    'medChanges',
+  ],
   additionalProperties: false,
 };
 
@@ -398,7 +543,11 @@ Rules: restate, never advise. Never add information, causes, explanations or adv
 
 const NOTES_SCHEMA = {
   type: 'object',
-  properties: { said: { type: 'array', items: { type: 'string' } }, todo: { type: 'array', items: { type: 'string' } }, unclear: { type: 'array', items: { type: 'string' } } },
+  properties: {
+    said: { type: 'array', items: { type: 'string' } },
+    todo: { type: 'array', items: { type: 'string' } },
+    unclear: { type: 'array', items: { type: 'string' } },
+  },
   required: ['said', 'todo', 'unclear'],
   additionalProperties: false,
 };
@@ -416,8 +565,15 @@ Rules: restate what is printed, never advise, never add instructions that aren't
 
 const PAPER_SCHEMA = {
   type: 'object',
-  properties: { kind: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, todo: { type: 'array', items: { type: 'string' } },
-    date: { type: 'string' }, time: { type: 'string' }, dateWhat: { type: 'string' }, unreadable: { type: 'boolean' } },
+  properties: {
+    kind: { type: 'string' },
+    points: { type: 'array', items: { type: 'string' } },
+    todo: { type: 'array', items: { type: 'string' } },
+    date: { type: 'string' },
+    time: { type: 'string' },
+    dateWhat: { type: 'string' },
+    unreadable: { type: 'boolean' },
+  },
   required: ['kind', 'points', 'todo', 'date', 'time', 'dateWhat', 'unreadable'],
   additionalProperties: false,
 };
@@ -447,9 +603,11 @@ async function askClaude(system, user, schema, maxTokens, model) {
     },
     body: JSON.stringify({
       model: model || MODEL,
-      max_tokens: Math.max(maxTokens, 12000),   // the model thinks before answering: small limits ran out during the thinking (29 Nov logs)
+      max_tokens: Math.max(maxTokens, 12000), // the model thinks before answering: small limits ran out during the thinking (29 Nov logs)
       inference_geo: 'us',
-      system: system + '\n\nPrivacy tags: [name] stands for the patient and tags like [P1] stand for other people or contact details. Copy these tags exactly as written wherever you refer to them; never guess, expand or translate them.',
+      system:
+        system +
+        '\n\nPrivacy tags: [name] stands for the patient and tags like [P1] stand for other people or contact details. Copy these tags exactly as written wherever you refer to them; never guess, expand or translate them.',
       messages: [{ role: 'user', content: user }],
       output_config: { format: { type: 'json_schema', schema } },
     }),
@@ -457,22 +615,41 @@ async function askClaude(system, user, schema, maxTokens, model) {
   if (!response.ok) {
     // Status and the API's error type only (for example invalid_request_error). Never the request or reply content.
     let kind = '';
-    try { kind = ((await response.json()).error || {}).type || ''; } catch { /* no body */ }
+    try {
+      kind = ((await response.json()).error || {}).type || '';
+    } catch {
+      /* no body */
+    }
     console.error('Anthropic API error', response.status, kind);
-    const err = new Error('api'); err.code = 'api'; throw err;
+    const err = new Error('api');
+    err.code = 'api';
+    throw err;
   }
   const data = await response.json();
   const blocks = data.content || [];
-  const text = blocks.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  try { return JSON.parse(text); } catch {
-    const a = text.indexOf('{'), b = text.lastIndexOf('}');
-    if (a > -1 && b > a) { try { return JSON.parse(text.slice(a, b + 1)); } catch { /* fall through */ } }
+  const text = blocks
+    .filter((b) => b.type === 'text')
+    .map((b) => b.text)
+    .join('');
+  try {
+    return JSON.parse(text);
+  } catch {
+    const a = text.indexOf('{'),
+      b = text.lastIndexOf('}');
+    if (a > -1 && b > a) {
+      try {
+        return JSON.parse(text.slice(a, b + 1));
+      } catch {
+        /* fall through */
+      }
+    }
     // Shape only, never content: which blocks came back and why the reply stopped.
     console.error('Reply could not be read', data.stop_reason, blocks.map((x) => x.type).join(','));
-    const err = new Error('parse'); err.code = 'parse'; throw err;
+    const err = new Error('parse');
+    err.code = 'parse';
+    throw err;
   }
 }
-
 
 // ---- Reid as the first listener (alternate version, /Reid2, Rama 27 Nov): every sentence the patient says goes here
 // first, with the whole screen, and Claude decides what they meant and what the app should do. No phone tree.
@@ -503,25 +680,85 @@ Also:
 const ACT_SCHEMA = {
   type: 'object',
   properties: {
-    action: { type: 'string', enum: ['add', 'replace', 'list', 'meds', 'times', 'tap', 'next', 'back', 'goto', 'ask', 'repeat', 'explain', 'pause', 'reply', 'none'] },
+    action: {
+      type: 'string',
+      enum: [
+        'add',
+        'replace',
+        'list',
+        'meds',
+        'times',
+        'tap',
+        'next',
+        'back',
+        'goto',
+        'ask',
+        'repeat',
+        'explain',
+        'pause',
+        'reply',
+        'none',
+      ],
+    },
     text: { type: 'string' },
     add: { type: 'array', items: { type: 'string' } },
     remove: { type: 'array', items: { type: 'string' } },
     remove_all: { type: 'boolean' },
-    meds_add: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, dose: { type: 'string' },
-      times: { type: 'array', items: { type: 'object', properties: { t: { type: 'string' }, n: { type: 'number' } }, required: ['t', 'n'], additionalProperties: false } } }, required: ['name', 'dose', 'times'], additionalProperties: false } },
+    meds_add: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string' },
+          dose: { type: 'string' },
+          times: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { t: { type: 'string' }, n: { type: 'number' } },
+              required: ['t', 'n'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['name', 'dose', 'times'],
+        additionalProperties: false,
+      },
+    },
     meds_remove: { type: 'array', items: { type: 'string' } },
-    times: { type: 'array', items: { type: 'object', properties: { t: { type: 'string' }, n: { type: 'number' } }, required: ['t', 'n'], additionalProperties: false } },
+    times: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { t: { type: 'string' }, n: { type: 'number' } },
+        required: ['t', 'n'],
+        additionalProperties: false,
+      },
+    },
     tap: { type: 'integer' },
     goto: { type: 'string' },
     then_next: { type: 'boolean' },
     reply: { type: 'string' },
   },
-  required: ['action', 'text', 'add', 'remove', 'remove_all', 'meds_add', 'meds_remove', 'times', 'tap', 'goto', 'then_next', 'reply'],
+  required: [
+    'action',
+    'text',
+    'add',
+    'remove',
+    'remove_all',
+    'meds_add',
+    'meds_remove',
+    'times',
+    'tap',
+    'goto',
+    'then_next',
+    'reply',
+  ],
   additionalProperties: false,
 };
 
-const UNAVAILABLE = 'Suggestions are not available right now. Try again in a minute, or use the common questions below.';
+const UNAVAILABLE =
+  'Suggestions are not available right now. Try again in a minute, or use the common questions below.';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -530,27 +767,81 @@ export default async function handler(req, res) {
     return res.status(405).json({ ok: false, error: 'Method not allowed' });
   }
   if (!fromWellHeard(req)) return res.status(403).json({ ok: false, error: 'Use this from WellHeard.' });
-  const isUi = (() => { try { const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body; return !!(b && b.mode === 'ui'); } catch { return false; } })();
-  if (limited(req, isUi ? 'ui' : 'suggest', isUi ? 300 : 300)) { console.warn('suggest rate limit', isUi ? 'ui' : 'suggest'); return res.status(429).json({ ok: false, error: "That's a lot of requests in a short time. Wait a few minutes, then try again." }); }
-
-  const body = typeof req.body === 'object' && req.body ? req.body : (() => {
-    try { return JSON.parse(req.body || '{}'); } catch { return {}; }
+  const isUi = (() => {
+    try {
+      const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : req.body;
+      return !!(b && b.mode === 'ui');
+    } catch {
+      return false;
+    }
   })();
+  if (limited(req, isUi ? 'ui' : 'suggest', isUi ? 300 : 300)) {
+    console.warn('suggest rate limit', isUi ? 'ui' : 'suggest');
+    return res
+      .status(429)
+      .json({ ok: false, error: "That's a lot of requests in a short time. Wait a few minutes, then try again." });
+  }
+
+  const body =
+    typeof req.body === 'object' && req.body
+      ? req.body
+      : (() => {
+          try {
+            return JSON.parse(req.body || '{}');
+          } catch {
+            return {};
+          }
+        })();
   if (body.mode !== 'ui') {
     const scrubbed = await removePersonalDetails(body, body.lang);
-    if (scrubbed.blocked) return res.status(503).json({ ok: false, error: "Reid can’t check for names and personal details right now, so nothing was sent. Your answers are saved here. Try again in a few minutes." });
-    const safe = JSON.parse(JSON.stringify(scrubbed.body || {}));   // a copy: when nothing was scrubbed this is the same object
-    Object.keys(body).forEach((k) => { delete body[k]; });
+    if (scrubbed.blocked)
+      return res
+        .status(503)
+        .json({
+          ok: false,
+          error:
+            'Reid can’t check for names and personal details right now, so nothing was sent. Your answers are saved here. Try again in a few minutes.',
+        });
+    const safe = JSON.parse(JSON.stringify(scrubbed.body || {})); // a copy: when nothing was scrubbed this is the same object
+    Object.keys(body).forEach((k) => {
+      delete body[k];
+    });
     Object.assign(body, safe);
     const send = res.json.bind(res);
-    res.json = (obj) => { try { return send(JSON.parse(scrubbed.restore(JSON.stringify(obj), true))); } catch (e) { return send(obj); } };
+    res.json = (obj) => {
+      try {
+        return send(JSON.parse(scrubbed.restore(JSON.stringify(obj), true)));
+      } catch (e) {
+        return send(obj);
+      }
+    };
   }
-  const mode = ['clarify', 'translate', 'fix', 'help', 'tidy', 'recap', 'vague', 'ui', 'intent', 'medname', 'review', 'notes', 'paper', 'act'].includes(body.mode) ? body.mode : 'suggest';
-  const lang = pickLang(body.lang), docLang = pickLang(body.docLang);
+  const mode = [
+    'clarify',
+    'translate',
+    'fix',
+    'help',
+    'tidy',
+    'recap',
+    'vague',
+    'ui',
+    'intent',
+    'medname',
+    'review',
+    'notes',
+    'paper',
+    'act',
+  ].includes(body.mode)
+    ? body.mode
+    : 'suggest';
+  const lang = pickLang(body.lang),
+    docLang = pickLang(body.docLang);
 
   if (!process.env.ANTHROPIC_API_KEY) {
     console.error('ANTHROPIC_API_KEY is not set');
-    return res.status(503).json({ ok: false, error: 'Suggestions are not switched on yet. You can still use the common questions below.' });
+    return res
+      .status(503)
+      .json({ ok: false, error: 'Suggestions are not switched on yet. You can still use the common questions below.' });
   }
 
   try {
@@ -558,9 +849,15 @@ export default async function handler(req, res) {
     if (mode === 'ui') {
       const items = Array.isArray(body.items) ? body.items.slice(0, 80).map((v) => clean(v, 1500)) : [];
       if (!items.length || lang === 'en') return res.status(200).json({ ok: true, items });
-      const out = await askClaude(UI, `Target language: ${LANG_NAME[lang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`, TRANSLATE_SCHEMA, 8000);
+      const out = await askClaude(
+        UI,
+        `Target language: ${LANG_NAME[lang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`,
+        TRANSLATE_SCHEMA,
+        8000,
+      );
       const got = Array.isArray(out.items) ? out.items.map((v) => clean(v, 1500)) : [];
-      if (got.length !== items.length) return res.status(502).json({ ok: false, error: 'The translation came back incomplete.' });
+      if (got.length !== items.length)
+        return res.status(502).json({ ok: false, error: 'The translation came back incomplete.' });
       return res.status(200).json({ ok: true, items: got });
     }
 
@@ -568,20 +865,46 @@ export default async function handler(req, res) {
     if (mode === 'translate') {
       const items = Array.isArray(body.items) ? body.items.slice(0, 80).map((v) => clean(v, LIMITS.story)) : [];
       if (!items.length) return res.status(200).json({ ok: true, items: [] });
-      const out = await askClaude(TRANSLATE, `Target language: ${LANG_NAME[docLang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`, TRANSLATE_SCHEMA, 6000);
+      const out = await askClaude(
+        TRANSLATE,
+        `Target language: ${LANG_NAME[docLang]}\n\nItems (JSON array):\n${JSON.stringify(items)}`,
+        TRANSLATE_SCHEMA,
+        6000,
+      );
       const got = Array.isArray(out.items) ? out.items.map((v) => clean(v, LIMITS.story)) : [];
-      if (got.length !== items.length) return res.status(502).json({ ok: false, error: 'The translation came back incomplete. Please try again.' });
+      if (got.length !== items.length)
+        return res.status(502).json({ ok: false, error: 'The translation came back incomplete. Please try again.' });
       return res.status(200).json({ ok: true, items: got });
     }
 
     // ---- tidy the patient's notes for the printed pages (same meaning, clearer words, plus a short reminder)
     if (mode === 'tidy') {
-      const items = Array.isArray(body.items) ? body.items.slice(0, 60).map((v) => clean(v, LIMITS.detail * 2)).filter(Boolean) : [];
-      const meds = Array.isArray(body.meds) ? body.meds.slice(0, 40).map((v) => clean(v, 120)).filter(Boolean) : [];
+      const items = Array.isArray(body.items)
+        ? body.items
+            .slice(0, 60)
+            .map((v) => clean(v, LIMITS.detail * 2))
+            .filter(Boolean)
+        : [];
+      const meds = Array.isArray(body.meds)
+        ? body.meds
+            .slice(0, 40)
+            .map((v) => clean(v, 120))
+            .filter(Boolean)
+        : [];
       if (!items.length && !meds.length) return res.status(200).json({ ok: true, items: [], meds: [] });
-      const out = await askClaude(TIDY, `Items (JSON array):\n${JSON.stringify(items)}\n\nMedicine list (JSON array):\n${JSON.stringify(meds)}`, TIDY_SCHEMA, 8000);
-      const got = Array.isArray(out.items) ? out.items.map((x) => ({ t: clean(x && x.t, LIMITS.detail * 2), b: clean(x && x.b, 160), x: !!(x && x.x) })) : [];
-      if (got.length !== items.length) return res.status(502).json({ ok: false, error: 'The tidy-up came back incomplete. Your own words are used instead.' });
+      const out = await askClaude(
+        TIDY,
+        `Items (JSON array):\n${JSON.stringify(items)}\n\nMedicine list (JSON array):\n${JSON.stringify(meds)}`,
+        TIDY_SCHEMA,
+        8000,
+      );
+      const got = Array.isArray(out.items)
+        ? out.items.map((x) => ({ t: clean(x && x.t, LIMITS.detail * 2), b: clean(x && x.b, 160), x: !!(x && x.x) }))
+        : [];
+      if (got.length !== items.length)
+        return res
+          .status(502)
+          .json({ ok: false, error: 'The tidy-up came back incomplete. Your own words are used instead.' });
       const gm = Array.isArray(out.meds) && out.meds.length === meds.length ? out.meds.map((v) => clean(v, 120)) : meds;
       return res.status(200).json({ ok: true, items: got, meds: gm });
     }
@@ -589,7 +912,8 @@ export default async function handler(req, res) {
     // ---- after the visit: fill in the recap from a transcript of the appointment
     if (mode === 'recap') {
       const transcript = clean(body.transcript, 90000);
-      if (transcript.length < 40) return res.status(400).json({ ok: false, error: 'The transcript is too short to read.' });
+      if (transcript.length < 40)
+        return res.status(400).json({ ok: false, error: 'The transcript is too short to read.' });
       const questions = cleanList(body.questions);
       const user = [
         `Reason for visit: ${clean(body.purpose, LIMITS.purpose) || 'not given'}`,
@@ -600,20 +924,44 @@ export default async function handler(req, res) {
         `Transcript:\n${transcript}`,
       ].join('\n\n');
       const out = await askClaude(RECAP, user, RECAP_SCHEMA, 6000);
-      const L = (v) => (Array.isArray(v) ? v.slice(0, 20).map((x) => clean(x, LIMITS.detail)).filter(Boolean) : []);
+      const L = (v) =>
+        Array.isArray(v)
+          ? v
+              .slice(0, 20)
+              .map((x) => clean(x, LIMITS.detail))
+              .filter(Boolean)
+          : [];
       const date = /^\d{4}-\d{2}-\d{2}$/.test(out.nextDate || '') ? out.nextDate : '';
       const time = /^\d{2}:\d{2}$/.test(out.nextTime || '') ? out.nextTime : '';
       return res.status(200).json({
         ok: true,
-        answers: (Array.isArray(out.answers) ? out.answers : []).slice(0, 40).map((x) => { const a = clean(x && x.a, LIMITS.detail), h = x && ['yes', 'part', 'no'].includes(x.how) ? x.how : (a ? 'part' : 'no'); return { q: clean(x && x.q, LIMITS.item), a, how: a ? h : 'no' }; }),
-        said: clean(out.said, 2000), also: L(out.also), todo: L(out.todo),
-        nextWith: clean(out.nextWith, 200), nextWhen: clean(out.nextWhen, 200), nextDate: date, nextTime: time,
+        answers: (Array.isArray(out.answers) ? out.answers : []).slice(0, 40).map((x) => {
+          const a = clean(x && x.a, LIMITS.detail),
+            h = x && ['yes', 'part', 'no'].includes(x.how) ? x.how : a ? 'part' : 'no';
+          return { q: clean(x && x.q, LIMITS.item), a, how: a ? h : 'no' };
+        }),
+        said: clean(out.said, 2000),
+        also: L(out.also),
+        todo: L(out.todo),
+        nextWith: clean(out.nextWith, 200),
+        nextWhen: clean(out.nextWhen, 200),
+        nextDate: date,
+        nextTime: time,
         contact: clean(out.contact, 400),
-        medChanges: (Array.isArray(out.medChanges) ? out.medChanges : []).slice(0, 15).map((m) => ({
-          name: clean(m && m.name, 120), change: ['start', 'stop', 'change'].includes(m && m.change) ? m.change : 'change', dose: clean(m && m.dose, 80),
-          times: (Array.isArray(m && m.times) ? m.times : []).filter((t) => ['am', 'noon', 'pm', 'bed'].includes(t)), howOften: clean(m && m.howOften, 80),
-          from: (Array.isArray(m && m.from) ? m.from : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 12) })).filter((m) => m.name),
-        saidFrom: (Array.isArray(out.saidFrom) ? out.saidFrom : []).slice(0, 20).map((v) => (Array.isArray(v) ? v.filter((n) => Number.isInteger(n) && n > 0).slice(0, 12) : [])),
+        medChanges: (Array.isArray(out.medChanges) ? out.medChanges : [])
+          .slice(0, 15)
+          .map((m) => ({
+            name: clean(m && m.name, 120),
+            change: ['start', 'stop', 'change'].includes(m && m.change) ? m.change : 'change',
+            dose: clean(m && m.dose, 80),
+            times: (Array.isArray(m && m.times) ? m.times : []).filter((t) => ['am', 'noon', 'pm', 'bed'].includes(t)),
+            howOften: clean(m && m.howOften, 80),
+            from: (Array.isArray(m && m.from) ? m.from : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 12),
+          }))
+          .filter((m) => m.name),
+        saidFrom: (Array.isArray(out.saidFrom) ? out.saidFrom : [])
+          .slice(0, 20)
+          .map((v) => (Array.isArray(v) ? v.filter((n) => Number.isInteger(n) && n > 0).slice(0, 12) : [])),
       });
     }
 
@@ -623,7 +971,12 @@ export default async function handler(req, res) {
       if (!said) return res.status(400).json({ ok: false, error: 'Nothing to check.' });
       const ctx = `Language: ${LANG_NAME[lang]}\nThe app asked: ${clean(body.question, 300) || 'not given'}\nThe patient answered: ${said}`;
       const out = await askClaude(VAGUE, ctx, VAGUE_SCHEMA, 200);
-      const options = Array.isArray(out && out.options) ? out.options.map((o) => clean(o, 80)).filter(Boolean).slice(0, 2) : [];
+      const options = Array.isArray(out && out.options)
+        ? out.options
+            .map((o) => clean(o, 80))
+            .filter(Boolean)
+            .slice(0, 2)
+        : [];
       const ask = clean(out && out.ask, 160);
       const unclear = !!(out && out.unclear) && !!ask && options.length === 2;
       return res.status(200).json({ ok: true, unclear, ask: unclear ? ask : '', options: unclear ? options : [] });
@@ -635,37 +988,91 @@ export default async function handler(req, res) {
       const ctx = `Language: ${LANG_NAME[lang]}\nTheir health conditions: ${clean(body.conditions, 200) || 'not given'}\nOther medicines they take: ${clean(body.others, 300) || 'none listed'}\nWhat was heard or typed: ${said}`;
       const out = await askClaude(MEDNAME, ctx, MEDNAME_SCHEMA, 250);
       if (!out || !Array.isArray(out.candidates)) return res.status(502).json({ ok: false, error: UNAVAILABLE });
-      return res.status(200).json({ ok: true, candidates: out.candidates.slice(0, 3).map((c) => ({ name: clean(c.name, 60), dose: clean(c.dose, 30) })).filter((c) => c.name) });
+      return res.status(200).json({
+        ok: true,
+        candidates: out.candidates
+          .slice(0, 3)
+          .map((c) => ({ name: clean(c.name, 60), dose: clean(c.dose, 30) }))
+          .filter((c) => c.name),
+      });
     }
 
     if (mode === 'intent') {
       const said = clean(body.text, 400);
       if (!said) return res.status(400).json({ ok: false, error: 'Nothing was said.' });
-      const btns = (Array.isArray(body.buttons) ? body.buttons : []).slice(0, 24).map((b, i) => `${i + 1}. ${clean(b, 80)}`).join('\n');
+      const btns = (Array.isArray(body.buttons) ? body.buttons : [])
+        .slice(0, 24)
+        .map((b, i) => `${i + 1}. ${clean(b, 80)}`)
+        .join('\n');
       const ctx = `Language: ${LANG_NAME[lang]}\nScreen: ${clean(body.screen, 200) || 'not given'}\nQuestion on the screen: ${clean(body.question, 600) || 'none'}\nButtons:\n${btns || 'none'}\n${convo(body)}Reid last said: ${clean(body.last, 400) || 'nothing'}\nThe patient said: ${said}`;
       const out = await askClaude(INTENT, ctx, INTENT_SCHEMA, 250);
       if (!out || !out.action) return res.status(502).json({ ok: false, error: UNAVAILABLE });
-      return res.status(200).json({ ok: true, action: out.action, tap: Number(out.tap) || 0, reply: clean(out.reply, 300) });
+      return res
+        .status(200)
+        .json({ ok: true, action: out.action, tap: Number(out.tap) || 0, reply: clean(out.reply, 300) });
     }
 
     if (mode === 'act') {
       const said = clean(body.text, 1200);
       if (!said) return res.status(400).json({ ok: false, error: 'Nothing was said.' });
-      const btns = (Array.isArray(body.buttons) ? body.buttons : []).slice(0, 24).map((b, i) => `${i + 1}. ${clean(b, 80)}`).join('\n');
-      const meds = (Array.isArray(body.meds) ? body.meds : []).slice(0, 30).map((m) => clean(String(m || ''), 160)).filter(Boolean);
-      const ctx = [`Language: ${LANG_NAME[lang]}`, `Screen: ${clean(body.screen, 200) || 'not given'} (kind: ${clean(body.kind, 30) || 'other'})`,
+      const btns = (Array.isArray(body.buttons) ? body.buttons : [])
+        .slice(0, 24)
+        .map((b, i) => `${i + 1}. ${clean(b, 80)}`)
+        .join('\n');
+      const meds = (Array.isArray(body.meds) ? body.meds : [])
+        .slice(0, 30)
+        .map((m) => clean(String(m || ''), 160))
+        .filter(Boolean);
+      const ctx = [
+        `Language: ${LANG_NAME[lang]}`,
+        `Screen: ${clean(body.screen, 200) || 'not given'} (kind: ${clean(body.kind, 30) || 'other'})`,
         `Question on the screen: ${clean(body.question, 600) || 'none'}`,
         body.kind === 'answer' ? `Answer so far: ${clean(body.answer, LIMITS.story) || '(empty)'}` : '',
         body.kind === 'list' ? `On the list now: ${cleanList(body.list).join('; ') || '(empty)'}` : '',
-        body.kind === 'meds' || body.kind === 'times' ? `Medicines on the list now: ${meds.join('; ') || '(none)'}${body.medName ? `\nWorking on: ${clean(body.medName, 80)} (${clean(body.medStage, 20)})` : ''}` : '',
-        `Buttons:\n${btns || 'none'}`, convo(body).trim(), `Reid last said: ${clean(body.last, 400) || 'nothing'}`, `The patient just said: ${said}`].filter(Boolean).join('\n');
+        body.kind === 'meds' || body.kind === 'times'
+          ? `Medicines on the list now: ${meds.join('; ') || '(none)'}${body.medName ? `\nWorking on: ${clean(body.medName, 80)} (${clean(body.medStage, 20)})` : ''}`
+          : '',
+        `Buttons:\n${btns || 'none'}`,
+        convo(body).trim(),
+        `Reid last said: ${clean(body.last, 400) || 'nothing'}`,
+        `The patient just said: ${said}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
       const out = await askClaude(ACT, ctx, ACT_SCHEMA, 700, ACT_MODEL);
       if (!out || !out.action) return res.status(502).json({ ok: false, error: UNAVAILABLE });
-      const L = (v, n) => (Array.isArray(v) ? v.slice(0, 15).map((x) => clean(String(x || ''), n || 120)).filter(Boolean) : []);
-      const T = (v) => (Array.isArray(v) ? v.filter((x) => x && /^\d{2}:\d{2}$/.test(x.t)).slice(0, 8).map((x) => ({ t: x.t, n: Number(x.n) > 0 && Number(x.n) <= 20 ? Number(x.n) : 1 })) : []);
-      return res.status(200).json({ ok: true, action: out.action, text: clean(out.text, LIMITS.story), add: L(out.add), remove: L(out.remove), remove_all: !!out.remove_all,
-        meds_add: (Array.isArray(out.meds_add) ? out.meds_add : []).slice(0, 10).map((m) => ({ name: clean(m && m.name, 80), dose: clean(m && m.dose, 40), times: T(m && m.times) })).filter((m) => m.name),
-        meds_remove: L(out.meds_remove), times: T(out.times), tap: Number(out.tap) || 0, goto: clean(out.goto, 20), then_next: !!out.then_next, reply: clean(out.reply, 300) });
+      const L = (v, n) =>
+        Array.isArray(v)
+          ? v
+              .slice(0, 15)
+              .map((x) => clean(String(x || ''), n || 120))
+              .filter(Boolean)
+          : [];
+      const T = (v) =>
+        Array.isArray(v)
+          ? v
+              .filter((x) => x && /^\d{2}:\d{2}$/.test(x.t))
+              .slice(0, 8)
+              .map((x) => ({ t: x.t, n: Number(x.n) > 0 && Number(x.n) <= 20 ? Number(x.n) : 1 }))
+          : [];
+      return res.status(200).json({
+        ok: true,
+        action: out.action,
+        text: clean(out.text, LIMITS.story),
+        add: L(out.add),
+        remove: L(out.remove),
+        remove_all: !!out.remove_all,
+        meds_add: (Array.isArray(out.meds_add) ? out.meds_add : [])
+          .slice(0, 10)
+          .map((m) => ({ name: clean(m && m.name, 80), dose: clean(m && m.dose, 40), times: T(m && m.times) }))
+          .filter((m) => m.name),
+        meds_remove: L(out.meds_remove),
+        times: T(out.times),
+        tap: Number(out.tap) || 0,
+        goto: clean(out.goto, 20),
+        then_next: !!out.then_next,
+        reply: clean(out.reply, 300),
+      });
     }
 
     if (mode === 'help') {
@@ -684,17 +1091,54 @@ export default async function handler(req, res) {
       if (!text) return res.status(200).json({ ok: true, said: [], todo: [], unclear: [] });
       const ctx = `Language: ${LANG_NAME[lang]}\nSeeing: ${clean(body.seeing, LIMITS.seeing) || 'not given'}\nMedicines they listed before the visit: ${cleanList(body.meds).join('; ') || 'not given'}\n\nTheir notes:\n${text}`;
       const out = await askClaude(NOTES, ctx, NOTES_SCHEMA, 1500);
-      const L = (v) => (Array.isArray(v) ? v.slice(0, 15).map((x) => clean(x, LIMITS.detail)).filter(Boolean) : []);
-      return res.status(200).json({ ok: true, said: L(out.said), todo: L(out.todo), unclear: L(out.unclear).filter((u) => text.includes(u)) });
+      const L = (v) =>
+        Array.isArray(v)
+          ? v
+              .slice(0, 15)
+              .map((x) => clean(x, LIMITS.detail))
+              .filter(Boolean)
+          : [];
+      return res
+        .status(200)
+        .json({
+          ok: true,
+          said: L(out.said),
+          todo: L(out.todo),
+          unclear: L(out.unclear).filter((u) => text.includes(u)),
+        });
     }
 
     if (mode === 'paper') {
       const text = clean(body.text, 12000);
-      if (text.replace(/\s+/g, '').length < 15) return res.status(200).json({ ok: true, unreadable: true, kind: '', points: [], todo: [], date: '', time: '', dateWhat: '' });
-      const out = await askClaude(PAPER, `Language: ${LANG_NAME[lang]}\n\nText read from the paper:\n${text}`, PAPER_SCHEMA, 1200);
-      const L = (v) => (Array.isArray(v) ? v.slice(0, 8).map((x) => clean(x, LIMITS.detail)).filter(Boolean) : []);
-      return res.status(200).json({ ok: true, unreadable: !!out.unreadable, kind: clean(out.kind, 120), points: L(out.points), todo: L(out.todo),
-        date: /^\d{4}-\d{2}-\d{2}$/.test(out.date || '') ? out.date : '', time: /^\d{2}:\d{2}$/.test(out.time || '') ? out.time : '', dateWhat: clean(out.dateWhat, 160) });
+      if (text.replace(/\s+/g, '').length < 15)
+        return res
+          .status(200)
+          .json({ ok: true, unreadable: true, kind: '', points: [], todo: [], date: '', time: '', dateWhat: '' });
+      const out = await askClaude(
+        PAPER,
+        `Language: ${LANG_NAME[lang]}\n\nText read from the paper:\n${text}`,
+        PAPER_SCHEMA,
+        1200,
+      );
+      const L = (v) =>
+        Array.isArray(v)
+          ? v
+              .slice(0, 8)
+              .map((x) => clean(x, LIMITS.detail))
+              .filter(Boolean)
+          : [];
+      return res
+        .status(200)
+        .json({
+          ok: true,
+          unreadable: !!out.unreadable,
+          kind: clean(out.kind, 120),
+          points: L(out.points),
+          todo: L(out.todo),
+          date: /^\d{4}-\d{2}-\d{2}$/.test(out.date || '') ? out.date : '',
+          time: /^\d{2}:\d{2}$/.test(out.time || '') ? out.time : '',
+          dateWhat: clean(out.dateWhat, 160),
+        });
     }
 
     if (mode === 'review') {
@@ -710,11 +1154,15 @@ export default async function handler(req, res) {
       ].join('\n');
       const out = await askClaude(REVIEW, ctx, REVIEW_SCHEMA, 700);
       if (!out) return res.status(502).json({ ok: false, error: UNAVAILABLE });
-      const fixes = (Array.isArray(out.fixes) ? out.fixes : []).map((f) => ({ from: clean(f && f.from, 120), to: clean(f && f.to, 120) }))
-        .filter((f) => f.from && f.to && f.from !== f.to && text.includes(f.from)).slice(0, 4);
-      const strays = (Array.isArray(out.strays) ? out.strays : []).map((x) => ({ text: clean(x && x.text, 200), why: clean(x && x.why, 80) }))
-        .filter((x) => x.text && text.includes(x.text) && x.text.length < text.length * 0.9).slice(0, 4);
-      return res.status(200).json({ ok: true, fixes, strays });   // names put back by the reply wrapper above
+      const fixes = (Array.isArray(out.fixes) ? out.fixes : [])
+        .map((f) => ({ from: clean(f && f.from, 120), to: clean(f && f.to, 120) }))
+        .filter((f) => f.from && f.to && f.from !== f.to && text.includes(f.from))
+        .slice(0, 4);
+      const strays = (Array.isArray(out.strays) ? out.strays : [])
+        .map((x) => ({ text: clean(x && x.text, 200), why: clean(x && x.why, 80) }))
+        .filter((x) => x.text && text.includes(x.text) && x.text.length < text.length * 0.9)
+        .slice(0, 4);
+      return res.status(200).json({ ok: true, fixes, strays }); // names put back by the reply wrapper above
     }
 
     // ---- "Did you mean...?" for voice-typed answers
@@ -752,41 +1200,77 @@ export default async function handler(req, res) {
       meds: cleanList(body.meds),
       tell: cleanList(body.tell),
       ask: cleanList(body.ask),
-      asked: cleanList(body.asked, 80),   // everything already shown, so each new batch is different
+      asked: cleanList(body.asked, 80), // everything already shown, so each new batch is different
       // the last few visits saved on their device (Rama, 25 Nov), so Reid can follow up on them
-      history: Array.isArray(body.history) ? body.history.slice(0, 3).map((h) => ({ when: clean(h && h.when, 60), who: clean(h && h.who, 120), about: clean(h && h.about, 300),
-        said: clean(h && h.said, 700), todo: clean(h && h.todo, 400), asked: clean(h && h.asked, 600) })).filter((h) => h.about || h.said || h.todo) : [],
+      history: Array.isArray(body.history)
+        ? body.history
+            .slice(0, 3)
+            .map((h) => ({
+              when: clean(h && h.when, 60),
+              who: clean(h && h.who, 120),
+              about: clean(h && h.about, 300),
+              said: clean(h && h.said, 700),
+              todo: clean(h && h.todo, 400),
+              asked: clean(h && h.asked, 600),
+            }))
+            .filter((h) => h.about || h.said || h.todo)
+        : [],
       details: Array.isArray(body.details)
-        ? body.details.slice(0, LIMITS.list).map((v) => clean(v, LIMITS.detail)).filter(Boolean)
+        ? body.details
+            .slice(0, LIMITS.list)
+            .map((v) => clean(v, LIMITS.detail))
+            .filter(Boolean)
         : [],
     };
     if (!p.purpose && !p.story && !p.goal && !p.tell.length && !p.ask.length) {
-      return res.status(400).json({ ok: false, error: 'Add what the appointment is for, or what they said in their own words, then try again.' });
+      return res
+        .status(400)
+        .json({
+          ok: false,
+          error: 'Add what the appointment is for, or what they said in their own words, then try again.',
+        });
     }
-    const langNote = mode === 'clarify'
-      ? `\n\n## Languages\nThe patient speaks ${LANG_NAME[lang]}. Write every question ("q") in ${LANG_NAME[lang]}. Write every "label" in ${LANG_NAME[docLang]}, because labels go on the doctor's page. Their answers may be in either language.`
-      : `\n\n## Languages\nWrite every question ("q") in ${LANG_NAME[docLang]}, because the patient will ask the doctor in that language. Write every "why" in ${LANG_NAME[lang]}, because the patient reads it.`;
+    const langNote =
+      mode === 'clarify'
+        ? `\n\n## Languages\nThe patient speaks ${LANG_NAME[lang]}. Write every question ("q") in ${LANG_NAME[lang]}. Write every "label" in ${LANG_NAME[docLang]}, because labels go on the doctor's page. Their answers may be in either language.`
+        : `\n\n## Languages\nWrite every question ("q") in ${LANG_NAME[docLang]}, because the patient will ask the doctor in that language. Write every "why" in ${LANG_NAME[lang]}, because the patient reads it.`;
     // focus=doctor: questions about what this kind of doctor checks, manages and decides
-    const focusNote = mode === 'clarify' ? '' : (body.focus === 'doctor'
-      ? `\n\n## This time\nEvery question must be specific to the kind of doctor they are seeing (see "Seeing"): what this doctor checks, manages or decides, their tests and treatments, and how that touches the patient's other conditions and medications. Use section F of the guide. If "Seeing" is a family doctor, ask about coordinating care, referrals and follow-up.`
-      : body.focus === 'goal'
-      ? `\n\n## This time\nWrite 6 or 7 questions that directly help the patient get what they want out of this appointment (see "What they want to get out of this appointment"). Tie each one to their own concern, conditions and medicines. These are the questions they came in wanting answered, so make them the most useful, concrete version of that. Use the exact details they gave: the body part, the activity (a sport, work, walking), when it hurts, how long, what they tried, their conditions and medicines. Cover, as questions to the doctor: what could be causing it and how the doctor will tell; what to do at home and exactly how (stretches, ice, rest, how often); what to avoid or change (activity, shoes, equipment); whether therapy, supports, tests or a specialist would help; how long it should take to improve; and which signs mean they should come back sooner. A possible condition may be named only inside a question for the doctor ("Could this be…?"); never state or guess what it is.
+    const focusNote =
+      mode === 'clarify'
+        ? ''
+        : (body.focus === 'doctor'
+            ? `\n\n## This time\nEvery question must be specific to the kind of doctor they are seeing (see "Seeing"): what this doctor checks, manages or decides, their tests and treatments, and how that touches the patient's other conditions and medications. Use section F of the guide. If "Seeing" is a family doctor, ask about coordinating care, referrals and follow-up.`
+            : body.focus === 'goal'
+              ? `\n\n## This time\nWrite 6 or 7 questions that directly help the patient get what they want out of this appointment (see "What they want to get out of this appointment"). Tie each one to their own concern, conditions and medicines. These are the questions they came in wanting answered, so make them the most useful, concrete version of that. Use the exact details they gave: the body part, the activity (a sport, work, walking), when it hurts, how long, what they tried, their conditions and medicines. Cover, as questions to the doctor: what could be causing it and how the doctor will tell; what to do at home and exactly how (stretches, ice, rest, how often); what to avoid or change (activity, shoes, equipment); whether therapy, supports, tests or a specialist would help; how long it should take to improve; and which signs mean they should come back sooner. A possible condition may be named only inside a question for the doctor ("Could this be…?"); never state or guess what it is.
 
 Include these when they fit, so the doctor can confirm or correct what people often read online:
 1. "Could this be [one common possibility], or could it be something else?"
 2. Two plan-check questions naming the most common self-care steps for that possibility, specific enough to act on once the doctor agrees, including how often or how long when that is the usual advice. Split them: one for the daily routine (stretches and strengthening, for example: "Would a towel stretch before my first steps, 3 times for 30 seconds, and a wall calf stretch every day help, or is there a better routine for me?"), and one for care around the activity and what to wear (for example: "After pickleball, would rolling my foot on a frozen water bottle for 10 to 15 minutes, and court shoes with a firm heel or arch-support insoles, help?"). Each may run to 40 words.
 3. "What else could help if that doesn't work, such as physio, supports or a referral?"
 Always phrase them so the doctor decides: never tell the patient to start anything. Self-care steps must be common and low-risk (stretches, ice or heat, rest, footwear, supports, activity changes): never name a medicine, dose, supplement or procedure as a step. Leave these out if anything sounds urgent (section G), or if their conditions or medicines could make self-care risky (for example a blood thinner, diabetes with foot problems, or a recent fall).`
-      : `\n\n## This time\nThese are questions they may not have thought of. Do not repeat or reword any question already listed. Look at other angles of their specific concern, conditions and medicines. Before keeping a question, check it against every question already listed: if the doctor would answer both in the same breath, it is a repeat, so drop it (for example "How will you examine my foot?" and "Would an X-ray or ultrasound show what is wrong?" are the same topic: finding the cause).`) + '\n\nNo generic questions that would fit any visit (such as "What are the risks?", "When is my next visit?" or "Who do I call with questions?"): every question must be specific to this patient\'s concern, conditions or medicines.' + '\n\nNever repeat, reword or closely echo anything under "Questions they already have" or "Questions already asked". Each new question must cover a different topic.';
-    const out = await askClaude(mode === 'clarify' ? CLARIFY : SYSTEM, buildPrompt(p) + langNote + focusNote, QUESTION_SCHEMA, 2500);
+              : `\n\n## This time\nThese are questions they may not have thought of. Do not repeat or reword any question already listed. Look at other angles of their specific concern, conditions and medicines. Before keeping a question, check it against every question already listed: if the doctor would answer both in the same breath, it is a repeat, so drop it (for example "How will you examine my foot?" and "Would an X-ray or ultrasound show what is wrong?" are the same topic: finding the cause).`) +
+          '\n\nNo generic questions that would fit any visit (such as "What are the risks?", "When is my next visit?" or "Who do I call with questions?"): every question must be specific to this patient\'s concern, conditions or medicines.' +
+          '\n\nNever repeat, reword or closely echo anything under "Questions they already have" or "Questions already asked". Each new question must cover a different topic.';
+    const out = await askClaude(
+      mode === 'clarify' ? CLARIFY : SYSTEM,
+      buildPrompt(p) + langNote + focusNote,
+      QUESTION_SCHEMA,
+      2500,
+    );
     const questions = tidy(out.questions);
-    const urgent = ['now', 'today'].includes(out.urgent) ? out.urgent : 'none', urgentWhy = urgent === 'none' ? '' : clean(out.urgentWhy, 160);
+    const urgent = ['now', 'today'].includes(out.urgent) ? out.urgent : 'none',
+      urgentWhy = urgent === 'none' ? '' : clean(out.urgentWhy, 160);
     if (!questions.length) {
-      return res.status(502).json({ ok: false, error: 'The suggestions came back in a form we could not read. Please try again.' });
+      return res
+        .status(502)
+        .json({ ok: false, error: 'The suggestions came back in a form we could not read. Please try again.' });
     }
     return res.status(200).json({ ok: true, questions, urgent, urgentWhy });
   } catch (error) {
-    if (error && error.code === 'parse') return res.status(502).json({ ok: false, error: 'The suggestions came back in a form we could not read. Please try again.' });
+    if (error && error.code === 'parse')
+      return res
+        .status(502)
+        .json({ ok: false, error: 'The suggestions came back in a form we could not read. Please try again.' });
     if (!(error && error.code)) console.error('Request failed', error && error.name);
     return res.status(502).json({ ok: false, error: UNAVAILABLE });
   }

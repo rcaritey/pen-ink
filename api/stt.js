@@ -36,26 +36,34 @@ export default async function handler(req, res) {
   if (limited(req, 'stt', 400)) return res.status(429).json({ error: 'busy' });
 
   const want = req.query && String(req.query.lang || '');
-  const lang = (LANGS[want] && LANGS[want][1]) || (/^[a-z]{2,3}-[A-Z]{2}$/.test(want) && Object.values(LANGS).some((l) => l[1] === want) ? want : 'en-CA');
+  const lang =
+    (LANGS[want] && LANGS[want][1]) ||
+    (/^[a-z]{2,3}-[A-Z]{2}$/.test(want) && Object.values(LANGS).some((l) => l[1] === want) ? want : 'en-CA');
   let audio;
-  try { audio = await readBody(req); }
-  catch (err) { return res.status(err.code === 413 ? 413 : 400).json({ error: 'body' }); }
+  try {
+    audio = await readBody(req);
+  } catch (err) {
+    return res.status(err.code === 413 ? 413 : 400).json({ error: 'body' });
+  }
   // a WAV header is 44 bytes; anything under a tenth of a second is not speech
-  if (audio.length < 44 + 3200 || audio.toString('ascii', 0, 4) !== 'RIFF') return res.status(400).json({ error: 'audio' });
+  if (audio.length < 44 + 3200 || audio.toString('ascii', 0, 4) !== 'RIFF')
+    return res.status(400).json({ error: 'audio' });
 
   try {
-    const url = `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1` +
+    const url =
+      `https://${region}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1` +
       `?language=${lang}&format=simple&profanity=raw`;
-    const send = () => fetch(url, {
-      method: 'POST',
-      headers: {
-        'Ocp-Apim-Subscription-Key': key,
-        'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
-        'Accept': 'application/json',
-        'User-Agent': 'pen-ink-prep',
-      },
-      body: audio,
-    });
+    const send = () =>
+      fetch(url, {
+        method: 'POST',
+        headers: {
+          'Ocp-Apim-Subscription-Key': key,
+          'Content-Type': 'audio/wav; codecs=audio/pcm; samplerate=16000',
+          Accept: 'application/json',
+          'User-Agent': 'pen-ink-prep',
+        },
+        body: audio,
+      });
     let r = await send();
     // Microsoft busy ("too many requests") or a passing hiccup: wait a moment and try twice more, so the words aren't lost
     for (let i = 0; i < 2 && (r.status === 429 || r.status >= 500); i++) {
@@ -63,7 +71,10 @@ export default async function handler(req, res) {
       await new Promise((ok) => setTimeout(ok, wait));
       r = await send();
     }
-    if (!r.ok) { console.error('stt upstream', r.status); return res.status(502).json({ error: 'upstream' }); }
+    if (!r.ok) {
+      console.error('stt upstream', r.status);
+      return res.status(502).json({ error: 'upstream' });
+    }
     const d = await r.json().catch(() => ({}));
     // NoMatch / InitialSilenceTimeout: heard sound but no words. Not an error.
     const text = d.RecognitionStatus === 'Success' ? String(d.DisplayText || '').trim() : '';
