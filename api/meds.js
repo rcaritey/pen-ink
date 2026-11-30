@@ -21,7 +21,7 @@ export default async function handler(req, res) {
   if (!fromWellHeard(req)) return res.status(403).json({ error: 'origin' });
   if (limited(req, 'meds', 600)) return res.status(429).json({ error: 'busy' });
   const q = String(req.query.q || '').trim();
-  if (q.length < 3 || q.length > 40 || !/^[\p{L}\d .'\/-]+$/u.test(q)) return res.status(200).json({ names: [] });
+  if (q.length < 3 || q.length > 40 || !/^[\p{L}\d .'/-]+$/u.test(q)) return res.status(200).json({ names: [] });
   const lang = req.query.lang === 'fr' ? 'fr' : 'en';
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 7000);

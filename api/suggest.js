@@ -191,21 +191,6 @@ const tidy = (list) =>
     .slice(0, 10);
 
 // Fallback for any plain-text reply: find the JSON object in it (kept for reference; askClaude now handles this).
-function parseQuestions(text) {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-  try {
-    const data = JSON.parse(text.slice(start, end + 1));
-    if (!Array.isArray(data.questions)) return null;
-    return data.questions
-      .map((x) => ({ q: clean(x && x.q, 300), why: clean(x && x.why, 200), label: clean(x && x.label, 60) }))
-      .filter((x) => x.q)
-      .slice(0, 10);
-  } catch {
-    return null;
-  }
-}
 
 // ---- languages: the patient may speak French; the doctor's pages may be in English or French
 const LANG_NAME = Object.fromEntries(Object.entries(LANGS).map(([k, v]) => [k, v[0]]));
@@ -795,13 +780,11 @@ export default async function handler(req, res) {
   if (body.mode !== 'ui') {
     const scrubbed = await removePersonalDetails(body, body.lang);
     if (scrubbed.blocked)
-      return res
-        .status(503)
-        .json({
-          ok: false,
-          error:
-            'Reid can’t check for names and personal details right now, so nothing was sent. Your answers are saved here. Try again in a few minutes.',
-        });
+      return res.status(503).json({
+        ok: false,
+        error:
+          'Reid can’t check for names and personal details right now, so nothing was sent. Your answers are saved here. Try again in a few minutes.',
+      });
     const safe = JSON.parse(JSON.stringify(scrubbed.body || {})); // a copy: when nothing was scrubbed this is the same object
     Object.keys(body).forEach((k) => {
       delete body[k];
@@ -1098,14 +1081,12 @@ export default async function handler(req, res) {
               .map((x) => clean(x, LIMITS.detail))
               .filter(Boolean)
           : [];
-      return res
-        .status(200)
-        .json({
-          ok: true,
-          said: L(out.said),
-          todo: L(out.todo),
-          unclear: L(out.unclear).filter((u) => text.includes(u)),
-        });
+      return res.status(200).json({
+        ok: true,
+        said: L(out.said),
+        todo: L(out.todo),
+        unclear: L(out.unclear).filter((u) => text.includes(u)),
+      });
     }
 
     if (mode === 'paper') {
@@ -1127,18 +1108,16 @@ export default async function handler(req, res) {
               .map((x) => clean(x, LIMITS.detail))
               .filter(Boolean)
           : [];
-      return res
-        .status(200)
-        .json({
-          ok: true,
-          unreadable: !!out.unreadable,
-          kind: clean(out.kind, 120),
-          points: L(out.points),
-          todo: L(out.todo),
-          date: /^\d{4}-\d{2}-\d{2}$/.test(out.date || '') ? out.date : '',
-          time: /^\d{2}:\d{2}$/.test(out.time || '') ? out.time : '',
-          dateWhat: clean(out.dateWhat, 160),
-        });
+      return res.status(200).json({
+        ok: true,
+        unreadable: !!out.unreadable,
+        kind: clean(out.kind, 120),
+        points: L(out.points),
+        todo: L(out.todo),
+        date: /^\d{4}-\d{2}-\d{2}$/.test(out.date || '') ? out.date : '',
+        time: /^\d{2}:\d{2}$/.test(out.time || '') ? out.time : '',
+        dateWhat: clean(out.dateWhat, 160),
+      });
     }
 
     if (mode === 'review') {
@@ -1223,12 +1202,10 @@ export default async function handler(req, res) {
         : [],
     };
     if (!p.purpose && !p.story && !p.goal && !p.tell.length && !p.ask.length) {
-      return res
-        .status(400)
-        .json({
-          ok: false,
-          error: 'Add what the appointment is for, or what they said in their own words, then try again.',
-        });
+      return res.status(400).json({
+        ok: false,
+        error: 'Add what the appointment is for, or what they said in their own words, then try again.',
+      });
     }
     const langNote =
       mode === 'clarify'

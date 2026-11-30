@@ -51,12 +51,17 @@ async function eachRow(file, onRow, enc = 'utf8') {
     field = '',
     q = false,
     header = null,
-    n = 0,
-    prevQ = false;
+    n = 0;
   const end = () => {
     row.push(field);
     field = '';
-    if (!header) header = row.map((h) => h.replace(/^﻿/, '').trim().toLowerCase());
+    if (!header)
+      header = row.map((h) =>
+        h
+          .replace(/^\uFEFF/, '')
+          .trim()
+          .toLowerCase(),
+      );
     else if (row.length > 1 || row[0]) {
       const o = {};
       header.forEach((h, i) => {
@@ -208,7 +213,6 @@ async function oda(file) {
     if (!GTA.has(csd)) return;
     const num = pick(o, 'street_no', 'civic number', 'civic_number'),
       st = pick(o, 'street', 'str_name_pcs', 'str_name');
-    const before = streets.size;
     addNum(num, st, pick(o, 'city', 'city_pcs') || csd);
     kept++;
   });

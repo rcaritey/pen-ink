@@ -1,0 +1,11 @@
+# The WellHeard apps (/Reid, /Reid2, /Reid3, /talktest, /try) and hand-tuned HTML pages are left as they are.
+*.html
+prep/new/
+prep/ai/
+prep/simple/
+prep/duplex/
+prep/*.min.js
+prep/qrcode.js
+data/
+work/
+package-lock.json
