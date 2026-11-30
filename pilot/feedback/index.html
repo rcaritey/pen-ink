@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How did WellHeard go? — Pen &amp; Ink</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/prep/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pilot/pilot.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Pen <b>&amp;</b> Ink</a>
+    <nav aria-label="Pilot pages">
+      <a href="/pilot/">The pilot</a>
+      <a href="/pilot/welcome/">Getting-started guide</a>
+    </nav>
+  </header>
+
+  <main>
+    <p class="kicker">WellHeard pilot</p>
+    <h1>How did it go?</h1>
+    <p class="lead">Thank you for trying WellHeard. Most of this is just tapping, and you can skip anything.</p>
+    <div class="note">
+      <p style="margin:0"><b>Rather talk than tap?</b> Text Rama and he’ll call you instead.</p>
+      <div class="actions" style="margin-top:1rem">
+        <a class="btn quiet" href="sms:+14164545597?&amp;body=Hi%20Rama%2C%20I%20used%20WellHeard.%20Please%20call%20me%20for%20my%20feedback.">Ask Rama to call me</a>
+      </div>
+    </div>
+    <p class="small muted">Please don’t include medical details here. We only want to know how the app worked for you.</p>
+
+    <form id="pilot-form" novalidate>
+      <input type="hidden" name="kind" value="feedback">
+      <div class="trap" aria-hidden="true"><label for="company">Leave this empty</label><input type="text" id="company" name="company" tabindex="-1" autocomplete="off"></div>
+
+      <div class="field" id="f-first_name">
+        <label for="first_name">Your first name (required)</label>
+        <input type="text" id="first_name" name="first_name" autocomplete="given-name" required aria-describedby="e-first_name">
+        <p class="err" id="e-first_name" role="alert"></p>
+      </div>
+
+      <div class="field" id="f-contact">
+        <label for="contact">The phone number or email you signed up with</label>
+        <span class="hint" id="h-contact">So we can match your feedback to you.</span>
+        <input type="text" id="contact" name="contact" autocomplete="tel" aria-describedby="h-contact">
+      </div>
+
+      <fieldset class="field">
+        <legend>What kind of appointment was it?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="visit_kind" value="Family doctor"> Family doctor</label>
+          <label class="choice"><input type="radio" name="visit_kind" value="Neurologist or specialist"> Neurologist or other specialist</label>
+          <label class="choice"><input type="radio" name="visit_kind" value="Therapist, nurse or other"> Therapist, nurse or other</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Did getting ready with WellHeard help?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="prepare_helpful" value="5"> A lot</label>
+          <label class="choice"><input type="radio" name="prepare_helpful" value="4"> Somewhat</label>
+          <label class="choice"><input type="radio" name="prepare_helpful" value="2"> Not really</label>
+          <label class="choice"><input type="radio" name="prepare_helpful" value="1"> Not at all</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Did the recording work?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="recording" value="worked"> Yes, it worked</label>
+          <label class="choice"><input type="radio" name="recording" value="problem"> I had a problem</label>
+          <label class="choice"><input type="radio" name="recording" value="did_not_try"> I didn’t record</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Was the summary afterwards clear?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="summary_clear" value="5"> Very clear</label>
+          <label class="choice"><input type="radio" name="summary_clear" value="4"> Mostly clear</label>
+          <label class="choice"><input type="radio" name="summary_clear" value="2"> Confusing</label>
+          <label class="choice"><input type="radio" name="summary_clear" value=""> I didn’t get one</label>
+        </div>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Would you use WellHeard again?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="use_again" value="yes"> Yes</label>
+          <label class="choice"><input type="radio" name="use_again" value="maybe"> Maybe</label>
+          <label class="choice"><input type="radio" name="use_again" value="no"> No</label>
+        </div>
+      </fieldset>
+
+      <div class="field">
+        <label for="most_useful">What was most useful?</label>
+        <span class="hint" id="h-useful">Optional. A few words is plenty. On a phone, you can tap the microphone on the keyboard and speak.</span>
+        <textarea id="most_useful" name="most_useful" aria-describedby="h-useful"></textarea>
+      </div>
+
+      <div class="field">
+        <label for="hardest">What was hard or confusing?</label>
+        <span class="hint" id="h-hard">Optional.</span>
+        <textarea id="hardest" name="hardest" aria-describedby="h-hard"></textarea>
+      </div>
+
+      <fieldset class="field">
+        <legend>May Rama call you to talk about it?</legend>
+        <div class="choices">
+          <label class="choice"><input type="checkbox" name="ok_to_call" value="yes"> Yes, he can call me</label>
+        </div>
+      </fieldset>
+
+      <div class="formerr" id="formerr" role="alert" tabindex="-1"></div>
+      <div class="actions">
+        <button class="btn" type="submit" id="send">Send my feedback</button>
+      </div>
+    </form>
+
+    <div class="thanks card" id="thanks" tabindex="-1">
+      <h3 style="margin-top:0">Thank you<span id="thanks-name"></span>.</h3>
+      <p>Your feedback goes straight to Rama, and it shapes what we change next.</p>
+      <p>Have another appointment coming up? Keep using WellHeard, and come back here afterwards.</p>
+    </div>
+  </main>
+
+  <footer>
+    <p style="margin:0">Pen &amp; Ink · Toronto · <a href="mailto:hello@pen-ink.ca" target="_blank" rel="noopener">hello@pen-ink.ca</a> · Text or call <a href="tel:+14164545597">(416) 454-5597</a></p>
+  </footer>
+</div>
+<script src="/pilot/pilot.js"></script>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Join the WellHeard pilot — Pen &amp; Ink</title>
+<meta name="description" content="Try WellHeard at your next medical appointment: come prepared, record the visit, and leave with a clear summary. A small pilot by Pen & Ink, Toronto.">
+<link rel="icon" href="/prep/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pilot/pilot.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Pen <b>&amp;</b> Ink</a>
+    <nav aria-label="Pilot pages">
+      <a href="/pilot/welcome/">Getting-started guide</a>
+      <a href="/pilot/feedback/">Give feedback</a>
+    </nav>
+  </header>
+
+  <main>
+    <section id="intro">
+      <p class="kicker">WellHeard pilot · Toronto</p>
+      <h1>Leave your appointment knowing what was said.</h1>
+      <p class="lead">WellHeard helps you get ready with your questions, records the visit with everyone’s permission, and gives you a clear summary of what the doctor recommended and what happens next.</p>
+      <p>We’re looking for people living with Parkinson’s, and the people who help them, to try it at an upcoming appointment.</p>
+      <div class="actions">
+        <a class="btn" href="#join">Sign me up</a>
+        <a class="btn quiet" data-sms href="sms:+14164545597?&amp;body=Hi%20Rama%2C%20I%27d%20like%20to%20join%20the%20WellHeard%20pilot.">Or text Rama</a>
+      </div>
+      <p class="small muted">Rather not fill in a form? Text or call Rama at <b>(416) 454-5597</b> and he’ll take it from there.</p>
+    </section>
+
+    <section aria-labelledby="h-why">
+      <h2 id="h-why">Why it matters</h2>
+      <p>Canadian research keeps finding the same thing: we remember <i>that</i> something came up, but not what was said about it.</p>
+      <div class="stats">
+        <div class="stat"><b>&lt;&#8202;½</b><span>of the medications just discussed could be named by patients after a 10-minute family-doctor visit.</span><small>Ontario, published 2017</small></div>
+        <div class="stat"><b>64%</b><span>of emergency patients didn’t properly understand when to come back.</span><small>The Ottawa Hospital, published 2018</small></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="h-what">
+      <h2 id="h-what">What taking part looks like</h2>
+      <ol class="steps">
+        <li><b>Sign up below</b>Just your first name, a phone number, and who you are. Two minutes.</li>
+        <li><b>A 15-minute call with Rama</b>He’ll text you to find a time, then help you set WellHeard up on your phone, tablet or computer. Bring a family member if you like.</li>
+        <li><b>Use it at your next appointment</b>Get ready the day before, record the visit, and read your summary afterwards.</li>
+        <li><b>Tell us how it went</b>A few taps on a short form, or a quick phone call — whichever you prefer.</li>
+      </ol>
+      <div class="note">
+        <p style="margin:0"><b>Good to know</b></p>
+        <ul class="plain">
+          <li>It’s free to take part, and you can stop at any time.</li>
+          <li>Go at your own pace. Nothing on these pages times out.</li>
+          <li>WellHeard writes down what was said. It never gives medical advice.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="join" aria-labelledby="h-join">
+      <h2 id="h-join">Sign up</h2>
+      <p>Only <b>three things are needed</b>: your first name, a way to reach you, and who you are. Everything else Rama can ask on your call.</p>
+
+      <form id="pilot-form" novalidate>
+        <input type="hidden" name="kind" value="join">
+        <div class="trap" aria-hidden="true"><label for="company">Leave this empty</label><input type="text" id="company" name="company" tabindex="-1" autocomplete="off"></div>
+
+        <div class="field" id="f-first_name">
+          <label for="first_name">First name (required)</label>
+          <input type="text" id="first_name" name="first_name" autocomplete="given-name" required aria-describedby="e-first_name">
+          <p class="err" id="e-first_name" role="alert"></p>
+        </div>
+
+        <div class="field" id="f-last_name">
+          <label for="last_name">Last name</label>
+          <input type="text" id="last_name" name="last_name" autocomplete="family-name">
+        </div>
+
+        <div class="field" id="f-phone">
+          <label for="phone">Phone number (required)</label>
+          <span class="hint" id="h-phone">Rama will text you here. Example: (416) 555-0123</span>
+          <input type="tel" id="phone" name="phone" inputmode="tel" autocomplete="tel-national" aria-describedby="h-phone e-phone">
+          <p class="err" id="e-phone" role="alert"></p>
+          <p class="small" style="margin-top:.6rem"><a href="#f-email" id="no-phone">No phone? Use email instead</a></p>
+        </div>
+
+        <div class="field" id="f-email" hidden>
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" autocomplete="email" aria-describedby="e-email">
+          <p class="err" id="e-email" role="alert"></p>
+        </div>
+
+        <fieldset class="field" id="f-role" aria-describedby="e-role">
+          <legend>Who are you? (required)</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="role" value="patient"> I live with Parkinson’s</label>
+            <label class="choice"><input type="radio" name="role" value="caregiver"> I help someone who does</label>
+            <label class="choice"><input type="radio" name="role" value="both"> We’d like to sign up together</label>
+            <label class="choice"><input type="radio" name="role" value="clinician"> I’m a clinician</label>
+          </div>
+          <p class="err" id="e-role" role="alert"></p>
+        </fieldset>
+
+        <fieldset class="field" id="f-contact_pref">
+          <legend>Best way to reach you</legend>
+          <div class="choices">
+            <label class="choice"><input type="radio" name="contact_pref" value="text" checked> Text message</label>
+            <label class="choice"><input type="radio" name="contact_pref" value="call"> Phone call</label>
+            <label class="choice" id="pref-email" hidden><input type="radio" name="contact_pref" value="email"> Email</label>
+          </div>
+        </fieldset>
+
+        <div class="field" id="f-heard_from">
+          <label for="heard_from">Where did you hear about WellHeard?</label>
+          <span class="hint" id="h-heard">For example, Rock Steady Boxing or a friend.</span>
+          <input type="text" id="heard_from" name="heard_from" aria-describedby="h-heard">
+        </div>
+
+        <fieldset class="field" id="f-consent" aria-describedby="e-consent">
+          <legend>OK to contact you? (required)</legend>
+          <div class="choices">
+            <label class="choice"><input type="checkbox" name="consent" value="yes"> Yes, Rama can contact me about the pilot.</label>
+          </div>
+          <p class="hint" style="margin-top:.6rem">We keep your name and contact details in a secure database in Canada, only to run this pilot. No health information is asked for here. To be removed at any time, text Rama or email hello@pen-ink.ca.</p>
+          <p class="err" id="e-consent" role="alert"></p>
+        </fieldset>
+
+        <div class="formerr" id="formerr" role="alert" tabindex="-1"></div>
+        <div class="actions">
+          <button class="btn" type="submit" id="send">Sign me up</button>
+        </div>
+      </form>
+
+      <div class="thanks card" id="thanks" tabindex="-1">
+        <h3 style="margin-top:0">Thank you<span id="thanks-name"></span> — you’re signed up.</h3>
+        <p><b>What happens next:</b> Rama will contact you within a day or two to find a time for your 15-minute setup call.</p>
+        <p>Can’t wait? Text him now to pick a time.</p>
+        <div class="actions">
+          <a class="btn" data-sms href="sms:+14164545597?&amp;body=Hi%20Rama%2C%20I%20just%20signed%20up%20for%20the%20WellHeard%20pilot.%20A%20good%20time%20for%20a%20call%20is%3A%20">Text Rama a time</a>
+          <a class="btn quiet" href="/pilot/welcome/">Read the guide</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p style="margin:0">Pen &amp; Ink · Toronto · <a href="mailto:hello@pen-ink.ca" target="_blank" rel="noopener">hello@pen-ink.ca</a> · Text or call <a href="tel:+14164545597">(416) 454-5597</a></p>
+  </footer>
+</div>
+<script src="/pilot/pilot.js"></script>
+</body>
+</html>
