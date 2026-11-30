@@ -26,7 +26,7 @@ const FROM_ADDR = addrOf(process.env.CONTACT_FROM) || 'forms@pen-ink.ca';
 const RAMA_EMAIL = process.env.CONTACT_TO || 'hello@pen-ink.ca';
 const RAMA_SMS = process.env.ALERT_SMS_TO || '+14164545597';
 
-const ROLES = { patient: 'Person with Parkinson’s or another condition', caregiver: 'Caregiver or family member', both: 'Both', clinician: 'Clinician', other: 'Other' };
+const ROLES = { patient: 'Patient', caregiver: 'Caregiver or family member', both: 'Both', clinician: 'Clinician', other: 'Other' };
 const PREFS = { text: 'Text', call: 'Phone call', email: 'Email' };
 const DEVICES = { iphone: 'iPhone', android: 'Android phone', ipad: 'iPad or tablet', computer: 'Computer', not_sure: 'Not sure' };
 const RECORDING = { worked: 'Worked', problem: 'Had a problem', did_not_try: 'Didn’t try' };
