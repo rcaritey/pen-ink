@@ -3589,17 +3589,32 @@
       mouthRaf = requestAnimationFrame(tick); }
     // A clear Stop button whenever Reid talks, on every device (Rama, 28 Nov: tapping anywhere wasn't obvious enough)
     function stopBtn(on) {
+      // Rama, 30 Nov: it says who it stops ("Interrupt Lilly"), and it sits in the Back / Next row whenever that row is
+      // on screen. Over a full-screen page (privacy, the pages, a pop-up) it's a round button in the bottom-right corner.
+      const who = helperName(), fr = lang === 'fr', full = fr ? 'Interrompre ' + who : tr('Interrupt') + ' ' + who;
       let b = document.getElementById('reidStopBtn');
       if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'reidStopBtn'; b.className = 'tactile-btn';
-        // a round button in the bottom-right corner, so it never covers the screen's main button (Rama, 30 Nov)
-        b.style.cssText = 'position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:9000;width:68px;height:68px;padding:0;border-radius:50%;border:3px solid #fff;background:#B84A27;color:#fff;font:inherit;font-weight:800;font-size:13px;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.28);display:none;flex-direction:column;align-items:center;justify-content:center;gap:3px';
-        b.addEventListener('click', (e) => { e.stopPropagation(); hush(true); });
-        document.body.appendChild(b); }
-      b.innerHTML = '<span aria-hidden="true" style="font-size:24px">✋</span><span aria-hidden="true">' + (lang === 'fr' ? 'Stop' : tr('Stop')) + '</span>';
-      b.setAttribute('aria-label', helperText(lang === 'fr' ? 'Interrompre Reid' : tr('Interrupt Reid')));
-      // one Stop button, not two (Rama, 28 Nov): on screens with the microphone bar, the bar itself becomes "Interrupt Reid"
+        b.addEventListener('click', (e) => { e.stopPropagation(); hush(true); }); }
+      b.setAttribute('aria-label', full);
       const bar = document.getElementById('speakToggleBtn'), barShown = !!(bar && bar.offsetParent && bar.getBoundingClientRect().height > 0);
-      b.style.display = on && !barShown ? 'flex' : 'none';
+      const nx = document.getElementById('nextNavBtn'), badge = document.getElementById('nextArrowBadge');
+      const unRow = () => { if (nx) nx.style.flexBasis = ''; if (badge) badge.style.display = ''; };
+      if (!on || barShown) { b.style.display = 'none'; unRow(); return; }
+      const next = document.getElementById('nextNavBtn'), foot = next && next.parentElement;
+      let inRow = false;
+      if (foot && next.offsetParent) { const r = foot.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const top = r.height > 0 && document.elementFromPoint(x, y); inRow = !!(top && (foot.contains(top) || top === b)); }
+      if (inRow) {
+        if (b.parentElement !== foot) foot.insertBefore(b, next);
+        next.style.flexBasis = '0'; if (badge) badge.style.display = 'none';   // room for the word Next while she talks
+        b.style.cssText = 'flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;min-height:56px;margin-right:12px;padding:0 6px;border-radius:18px;border:0;background:#B84A27;color:#fff;font:inherit;font-weight:800;font-size:15px;line-height:1.15;text-align:center;box-shadow:0 3px 10px rgba(184,74,39,.3)';
+        b.innerHTML = '<span aria-hidden="true">' + escapeHtml(fr ? 'Interrompre' : tr('Interrupt')) + '<br>' + escapeHtml(who) + '</span>';
+      } else {
+        if (b.parentElement !== document.body) document.body.appendChild(b);
+        unRow();
+        b.style.cssText = 'position:fixed;right:10px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:9000;width:84px;height:84px;padding:4px;border-radius:50%;border:3px solid #fff;background:#B84A27;color:#fff;font:inherit;font-weight:800;font-size:12.5px;line-height:1.1;box-shadow:0 6px 18px rgba(0,0,0,.28);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center';
+        b.innerHTML = '<span aria-hidden="true" style="font-size:22px">✋</span><span aria-hidden="true">' + escapeHtml(fr ? 'Interrompre' : tr('Interrupt')) + '<br>' + escapeHtml(who) + '</span>';
+      }
     }
     function talkFace(on) {
       try { stopBtn(on); } catch (e) { /* not ready yet */ }
