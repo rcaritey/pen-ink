@@ -4191,7 +4191,8 @@
       document.getElementById('samClarifyPrompt').textContent = helperName() + ': ' + ask;
       const opts = document.getElementById('samClarifyOptions');
       const btn = (t, v, main) => `<button type="button" data-rv="${escapeHtml(v)}" class="tactile-btn w-full min-h-[52px] px-3 rounded-[14px] ${main ? 'bg-[#1E2634] text-white' : 'bg-white text-[#1E2634] border-2 border-[#1E2634]'} font-bold text-[16px] leading-snug py-2 flex items-center justify-start text-left">${escapeHtml(t)}</button>`;
-      opts.innerHTML = it.options.map((o) => btn(o, o, false)).join('');   // "Keep as is" at the top of the card keeps their words
+      // Rama, 1 Dec: one best guess plus "Something else" (say or type it); "Keep as is" at the top keeps their words
+      opts.innerHTML = btn(it.options[0], it.options[0], true) + btn(L2('Something else', 'Autre chose'), '\u0000other', false);
       opts.style.display = 'flex'; opts.style.flexDirection = 'column'; opts.style.gap = '8px';
       opts.querySelectorAll('[data-rv]').forEach((b) => b.addEventListener('click', () => reviewPick(b.dataset.rv)));
       card.classList.remove('hidden'); setCompanionState('asking'); say(it.ask, true);
@@ -4203,6 +4204,15 @@
     { const dC = dismissClarification; dismissClarification = function () { if (reviewQ) { reviewPick('\u0000keep'); return; } return dC.apply(this, arguments); }; window.dismissClarification = dismissClarification; }
     function reviewPick(choice) {
       const q = reviewQ; if (!q) return; const it = q.items[q.i], st = q.step;
+      if (choice === '\u0000other') {   // they fix it themselves: the unclear words are selected in the answer box, ready to type over or say again
+        reviewQ = null; document.getElementById('samClarifyCard').classList.add('hidden');
+        const box = document.getElementById('answerInput'), at = String(st.answer || '').indexOf(it.text);
+        if (box && at > -1) { box.focus(); box.setSelectionRange(at, at + it.text.length); }
+        reviewed[st.id] = (st.answer || '').trim();   // Next after their change checks the new words again
+        setCompanionState(isListening ? 'listening' : 'paused');
+        const tip = L2('Type or say what you meant, then tap Next.', 'Tapez ou dites ce que vous vouliez dire, puis touchez Suivant.');
+        showToast(tip); say(tip, true); return;
+      }
       const to = choice === true ? it.options[0] : typeof choice === 'string' && choice !== '\u0000keep' ? choice : null;
       if (to) {
         const a = String(st.answer || '').replace(it.text, to);
@@ -4217,12 +4227,14 @@
         // "Yes, take it out. I was talking to you…" counts as yes; it is not added to the answer
         if (reviewQ) { const low = String(t || '').toLowerCase().replace(/[.!,?]/g, ' ').replace(/\s+/g, ' ').trim();
           { const it = reviewQ.items[reviewQ.i], hit = it && it.options.find((o) => low.includes(String(o).toLowerCase())); if (hit) { reviewPick(hit); return; } }
+          if (/^(something else|other|no that's not it|not that|autre chose|autre)\b/.test(low)) { reviewPick('\u0000other'); return; }
           if (/^(leave it|leave as is|keep|keep it|as is|laisse|garde)\b/.test(low)) { reviewPick('\u0000keep'); return; }
           if (/^(yes|yeah|yep|yup|sure|ok|okay|please|correct|right|change it|take it out|take that out|remove it|delete it|get rid of it|oui|d'accord|enlève|corrige)\b/.test(low)) { reviewPick(true); return; }
-          if (/^(no|nope|nah|keep|leave it|don't|do not|non|garde|laisse)\b/.test(low)) { reviewPick(false); return; }
+          if (/^(no|nope|nah)\b/.test(low)) { reviewPick('\u0000other'); return; }
+          if (/^(keep|leave it|don't|do not|garde|laisse)\b/.test(low)) { reviewPick(false); return; }
           if (/\b(repeat|say (that|it) again|again|what|pardon|sorry|répète)\b/.test(low)) { const it = reviewQ.items[reviewQ.i]; if (it) say(document.getElementById('samClarifyPrompt').textContent.replace(/^[^:]+:\s*/, ''), true); return; }
           if (/\b(take (it|that) out|remove|delete|wrong|not part|talking to you|responding to you)\b/.test(low)) { reviewPick(true); return; }
-          say(L2('Say one of the choices, or “leave it”. Or tap a button.', 'Dites un des choix, ou « laisser ». Ou touchez un bouton.'), true); return; }
+          say(L2('Say yes, something else, or leave it. Or tap a button.', 'Dites oui, autre chose, ou laisser. Ou touchez un bouton.'), true); return; }
         return hR.apply(this, arguments); }; }
 
     // ---------- Reid's quick question for vague answers (Claude), on Next ----------
@@ -11751,12 +11763,17 @@
           <p class="hp-sub">${esc(L2('Four quick taps, picked for your health. Your doctor sees how you’ve been between visits.', 'Quatre touches rapides, choisies pour votre santé. Votre médecin voit comment vous allez entre les visites.'))}</p>
           <button type="button" class="tactile-btn hp-go" data-hp="ck">${esc(ckRecent() ? L2('Check in again', 'Refaire le suivi') : L2('Start check-in', 'Commencer le suivi'))}</button></div>`;
       }
-      if (!iso && lv && lv.todo && lv.todo.length) {   // with a visit booked, the Ready card is enough here; the pages show the rest
+      if (false && !iso && lv && lv.todo && lv.todo.length) {   // Rama, 1 Dec: off the home to make room for New appointment; the last visit's next steps are on the pages
         h += `<div class="hp-card hp-last"><div class="hp-row"><b>${esc(L2('From your last visit', 'De votre dernière visite'))}</b><span class="hp-sub2" data-notr>${esc(lv.day || vWhen(lv))}</span></div>
           <ul class="hp-todo">${lv.todo.slice(0, 2).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${lv.todo.length > 2 ? `<p class="hp-sub">${esc(L2('+ ' + (lv.todo.length - 2) + ' more on your pages', '+ ' + (lv.todo.length - 2) + ' de plus sur vos pages'))}</p>` : ''}</div>`;
       }
+      // Rama, 1 Dec: a clear way for returning people to start a new appointment (the menu's "Prepare for a new
+      // appointment" does the same: the current one is kept in My appointments)
+      h += `<button type="button" class="tactile-btn hp-new" data-hp="new">${WHI('pencil', 20)}<span>${esc(L2('New appointment', 'Nouveau rendez-vous'))}</span><span class="hp-go2" aria-hidden="true">›</span></button>`;
       p.innerHTML = h;
       p.onclick = (e) => { const b = e.target.closest('[data-hp]'); if (!b) return;
+        if (b.dataset.hp === 'new') { homeStage = 'menu';   // past the welcome, so the new appointment starts straight away
+          const nb = document.querySelector('#homeNew [data-hn="new"]'); if (nb) nb.click(); else { console.warn('New appointment button missing'); goNext(); } return; }
         if (b.dataset.hp === 'ck') { openCheckin(); return; }
         const x = parts[Number(b.dataset.hp)]; if (!x) return;
         if (x.ck) { openCheckin(); return; }
@@ -11798,11 +11815,11 @@
     { const ppS = patientPage; patientPage = function () { return putAfterMatters(ppS(), sinceBlock(false)); }; }
 
     { const st = document.createElement('style'); st.textContent = `
-      #homePulse { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
-      .hp-card { background: #fff; border: 1px solid #E6DFD0; border-radius: 20px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(60,50,30,.06), 0 12px 26px -18px rgba(60,50,30,.3); }
+      #homePulse { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+      .hp-card { background: #fff; border: 1px solid #E6DFD0; border-radius: 20px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(60,50,30,.06), 0 12px 26px -18px rgba(60,50,30,.3); }
       .hp-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-      .hp-row b { font-size: 17px; font-weight: 700; color: #1E2634; line-height: 1.25; }
-      .hp-n { font-size: 17px; font-weight: 700; color: #2F5236; white-space: nowrap; }
+      .hp-row b { font-size: 16px; font-weight: 700; color: #1E2634; line-height: 1.25; white-space: nowrap; }
+      .hp-n { font-size: 16px; font-weight: 700; color: #2F5236; white-space: nowrap; }
       .hp-sub { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: #425268; } .hp-sub2 { font-size: 14px; color: #5B6777; white-space: nowrap; }
       .hp-bar { height: 10px; border-radius: 99px; background: #EDE7DA; margin-top: 10px; overflow: hidden; }
       .hp-bar span { display: block; height: 100%; border-radius: 99px; background: #3B5E42; }
@@ -11817,8 +11834,8 @@
       .hp-ph.later { flex: 1 1 0; min-width: 34px; flex-direction: column; justify-content: center; gap: 1px; padding: 5px 2px; border-radius: 16px; border: 1px solid #C9C1B2; color: #425268; align-self: stretch; }
       .hp-ph.later small { font-size: 11px; font-weight: 600; color: #425268; line-height: 1.1; white-space: nowrap; }
       .hp-ar { flex: none; color: #9AA1AB; font-weight: 700; }
-      .hp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-      .hp-chip { display: inline-flex !important; width: auto !important; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 14px; background: #FBEDE4; border: 1.5px solid #E2B9A6; color: #7A2E12; font-weight: 700; font-size: 15px; }
+      .hp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+      .hp-chip { display: inline-flex !important; width: auto !important; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 0 9px; border-radius: 14px; background: #FBEDE4; border: 1.5px solid #E2B9A6; color: #7A2E12; font-weight: 700; font-size: 14px; }
       .hp-p { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 15.5px; color: #1E2634; text-align: left; cursor: pointer; }
       .hp-p + .hp-p, .hp-list li + li .hp-p { border-top: 1px solid #F0EBE1; }
       .hp-ic { flex: none; width: 24px; height: 24px; border-radius: 99px; border: 2px solid #B9B09E; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; }
@@ -11826,6 +11843,8 @@
       .hp-p span:nth-child(2) { flex: 1; }
       .hp-st { font-size: 14px; font-weight: 700; color: #9A3A1F; } .hp-p.ok .hp-st { color: #2F5236; font-weight: 600; }
       .hp-go { margin-top: 10px; width: 100%; min-height: 48px; border-radius: 16px; background: #E5EFE7; border: 2px solid #3B5E42; color: #1E4627; font-weight: 700; font-size: 16px; }
+      .hp-new { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-radius: 16px; background: #fff; border: 2px solid #3B5E42; color: #1E4627; font-weight: 700; font-size: 17px; text-align: left; }
+      .hp-new span:nth-child(2) { flex: 1; } .hp-go2 { font-size: 22px; }
       .hp-todo { list-style: disc; margin: 6px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.4; color: #1E2634; }
       .ck-opts { display: flex; flex-direction: column; gap: 12px; }
       .ck-o { min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 18px; background: #fff; border: 2px solid #D6CFC0; font: inherit; font-size: 18px; font-weight: 700; color: #1E2634; text-align: left; }
