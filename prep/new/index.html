@@ -11587,34 +11587,82 @@
     // keep the medicine changes with each finished visit, so the next visit can show them
     { const vn = visitNow; visitNow = function () { const v = vn.apply(this, arguments); try { v.meds = (medChanges || []).map((m) => ({ change: m.change, name: m.name, dose: m.dose || '', howOften: m.howOften || '' })); } catch (e) { console.warn('Medicine changes not kept', e); } return v; }; }
 
-    const CK_Q = [
-      { k: 'overall', en: 'How have your days been, overall?', fr: 'Comment se sont passées vos journées, en général ?' },
-      { k: 'sleep', en: 'How has your sleep been?', fr: 'Comment avez-vous dormi ?' },
-      { k: 'move', en: 'How has getting around been?', fr: 'Comment ça va pour vous déplacer ?' },
-      { k: 'falls', en: 'Any falls since your last visit?', fr: 'Des chutes depuis votre dernière visite ?', falls: true }];
-    const CK_FACE = { 2: ['Good', 'Bien'], 1: ['Okay', 'Moyen'], 0: ['Hard', 'Difficile'] };
-    const CK_FALL = { 0: ['No falls', 'Aucune chute'], 1: ['1 fall', '1 chute'], 2: ['2 or more', '2 ou plus'] };
+    // Rama, 1 Dec: the check-in asks what matters for THIS person, from their own history (health conditions, the reason
+    // for the visit, who it's with). "Overall" always comes first, then up to 3 that fit. Nothing generic like falls unless
+    // their history points to it (Pierre hasn't fallen since last year, so a falls question would waste one of his taps).
+    // The choice is made on the device by matching words; nothing is sent anywhere.
+    const FACE = [[2, 'Good', 'Bien'], [1, 'Okay', 'Moyen'], [0, 'Hard', 'Difficile']];
+    const CK_BANK = {
+      overall: { en: 'How have your days been, overall?', fr: 'Comment se sont passées vos journées, en général ?', s: ['Overall', 'En général'] },
+      sleep: { en: 'How has your sleep been?', fr: 'Comment avez-vous dormi ?', s: ['Sleep', 'Sommeil'] },
+      energy: { en: 'How has your energy been?', fr: 'Comment a été votre énergie ?', s: ['Energy', 'Énergie'] },
+      tremor: { en: 'How have your tremor and stiffness been?', fr: 'Comment ont été vos tremblements et votre raideur ?', s: ['Tremor, stiffness', 'Tremblements'] },
+      onoff: { en: 'Have your medicines lasted until the next dose?', fr: 'Vos médicaments ont-ils fait effet jusqu’à la dose suivante ?', s: ['Medicine lasts', 'Effet des médicaments'],
+        opts: [[2, 'Yes, mostly', 'Oui, surtout'], [1, 'Sometimes not', 'Parfois non'], [0, 'Often not', 'Souvent non']] },
+      balance: { en: 'How has your balance been?', fr: 'Comment a été votre équilibre ?', s: ['Balance', 'Équilibre'] },
+      falls: { en: 'Any falls since your last visit?', fr: 'Des chutes depuis votre dernière visite ?', s: ['Falls', 'Chutes'], count: true,
+        opts: [[0, 'No falls', 'Aucune chute'], [1, '1 fall', '1 chute'], [2, '2 or more', '2 ou plus']] },
+      urine: { en: 'How has passing urine been?', fr: 'Comment ça va pour uriner ?', s: ['Passing urine', 'Uriner'] },
+      blood: { en: 'Any blood in your urine?', fr: 'Du sang dans l’urine ?', s: ['Blood in urine', 'Sang dans l’urine'], count: true,
+        opts: [[0, 'No', 'Non'], [1, 'Once', 'Une fois'], [2, 'More than once', 'Plus d’une fois']] },
+      breath: { en: 'How has your breathing been?', fr: 'Comment a été votre respiration ?', s: ['Breathing', 'Respiration'] },
+      swelling: { en: 'Any swelling in your feet or ankles?', fr: 'De l’enflure aux pieds ou aux chevilles ?', s: ['Ankle swelling', 'Enflure'], count: true,
+        opts: [[0, 'No', 'Non'], [1, 'Some', 'Un peu'], [2, 'A lot', 'Beaucoup']] },
+      sugar: { en: 'How have your sugar readings been?', fr: 'Comment ont été vos taux de sucre ?', s: ['Sugar readings', 'Taux de sucre'],
+        opts: [[2, 'Mostly in range', 'Surtout dans la cible'], [1, 'Sometimes off', 'Parfois hors cible'], [0, 'Often off', 'Souvent hors cible']] },
+      pain: { en: 'How has your pain been?', fr: 'Comment a été votre douleur ?', s: ['Pain', 'Douleur'],
+        opts: [[2, 'Mild', 'Légère'], [1, 'Bothersome', 'Gênante'], [0, 'Severe', 'Forte']] },
+      mood: { en: 'How has your mood been?', fr: 'Comment a été votre moral ?', s: ['Mood', 'Moral'] },
+      memory: { en: 'How has your memory been?', fr: 'Comment a été votre mémoire ?', s: ['Memory', 'Mémoire'] },
+      move: { en: 'How has getting around been?', fr: 'Comment ça va pour vous déplacer ?', s: ['Getting around', 'Déplacements'] } };
+    // what in their history points to which questions (English and French words)
+    const CK_RULES = [
+      [/parkinson|tremb|tremor|rigid|stiff|raideur/i, ['tremor', 'onoff', 'balance']],
+      [/\bfall|fell|chute|tomb|dizz|vertig|étourd/i, ['falls', 'balance']],
+      [/cystoscop|bladder|vessie|urin|prostat|urolog|kidney|rein|blood in (the )?urine|sang dans/i, ['urine', 'blood']],
+      [/heart|cœur|coeur|cardi|blood pressure|pression|hypertens|swell|enfl/i, ['breath', 'swelling']],
+      [/diabet|sugar|sucre|glyc/i, ['sugar']],
+      [/copd|mpoc|lung|poumon|asthm|breath|respir|souffle/i, ['breath']],
+      [/pain|douleur|arthrit|arthros|back|dos|hip|hanche|knee|genou|heel|talon|foot|feet|pied|shoulder|épaule/i, ['pain']],
+      [/depress|anxi|mood|moral|stress|sad|triste/i, ['mood']],
+      [/memory|mémoire|dementia|démence|alzheim|confus|cognit/i, ['memory']],
+      [/insomn|sleep|sommeil|dormir/i, ['sleep']]];
+    function ckKeys() {
+      const t = (id) => String((SID(id) || {}).answer || '');
+      const visit = [t('concerns'), t('who'), t('story'), t('goal')].join(' '), hist = [t('conditions'), t('matters')].join(' ');
+      // Rama, 1 Dec: also what came up at their last few visits — what each was about, their goal and questions, what the
+      // doctor said and the next steps — so the check-in follows their main ongoing challenges, not just today's reason
+      const past = visits.filter((v) => v && vWhen(v) <= isoToday()).slice(0, 3)
+        .map((v) => [v.about, v.goal, v.said, (v.qs || []).map((q) => q.q || q).join(' '), (v.todo || []).join(' ')].join(' ')).join(' ');
+      const out = ['overall'], add = (k) => { if (!out.includes(k) && out.length < 4) out.push(k); };
+      [visit, past, hist].forEach((txt) => CK_RULES.forEach(([re, ks]) => { if (re.test(txt)) ks.forEach(add); }));   // this visit first, then recent visits, then their health conditions
+      ['sleep', 'energy'].forEach(add);   // still room: two that matter to almost everyone
+      return out;
+    }
+    const ckOpts = (k) => CK_BANK[k].opts || FACE;
+    const ckWord = (k, v) => { const o = ckOpts(k).find((x) => x[0] === v); return o ? o[lang === 'fr' ? 2 : 1] : '–'; };
     const ckFaceSvg = (v, sz) => { const col = v === 2 ? '#2F6B3A' : v === 1 ? '#8A5A0B' : '#9A3A1F', m = v === 2 ? 'M8.5 14.5q3.5 3 7 0' : v === 1 ? 'M8.5 15h7' : 'M8.5 16q3.5-3 7 0';
       return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="9" cy="10" r=".6" fill="${col}"/><circle cx="15" cy="10" r=".6" fill="${col}"/><path d="${m}"/></svg>`; };
-    const ckWord = (q, v) => (q.falls ? CK_FALL : CK_FACE)[v][lang === 'fr' ? 1 : 0];
+    // older check-ins kept their answers at the top level; newer ones keep them under "a"
+    const ckAns = (c) => c.a || c;
 
     let ckBox = null;
     function openCheckin() {
       if (ckBox) return;
-      const ans = {}; let i = 0;
+      const ans = {}, keys = ckKeys(); let i = 0;
       ckBox = document.createElement('div'); ckBox.id = 'ckBox';
       ckBox.className = 'fixed inset-0 z-[80] bg-black/40 flex items-end sm:items-center justify-center p-3';
       ckBox.setAttribute('role', 'dialog'); ckBox.setAttribute('aria-modal', 'true'); ckBox.setAttribute('aria-labelledby', 'ckTitle');
       const close = () => { if (ckBox) { ckBox.remove(); ckBox = null; } hush(false); renderCurrentStep(); };
       const draw = () => {
-        const q = CK_Q[i], vals = q.falls ? [0, 1, 2] : [2, 1, 0];
+        const k = keys[i], q = CK_BANK[k], opts = ckOpts(k), face = !q.opts;
         ckBox.innerHTML = `<div class="w-full max-w-md bg-[#FAF7F1] rounded-3xl p-5 shadow-xl">
-          <div class="flex items-center justify-between gap-3"><p class="text-[13px] font-bold text-[#3B5E42]">${esc(L2('Quick check-in', 'Petit suivi'))} · ${i + 1} ${esc(L2('of', 'sur'))} ${CK_Q.length}</p>
+          <div class="flex items-center justify-between gap-3"><p class="text-[13px] font-bold text-[#3B5E42]">${esc(L2('Quick check-in', 'Petit suivi'))} · ${i + 1} ${esc(L2('of', 'sur'))} ${keys.length}</p>
             <button type="button" data-ck="close" class="tactile-btn min-h-[44px] px-3 rounded-xl bg-[#F0EBE1] border border-[#D6CFC0] text-[#1E2634] font-bold text-sm">${esc(L2('Close', 'Fermer'))}</button></div>
           <h2 id="ckTitle" class="text-[1.4rem] leading-tight font-bold text-[#1E2634] mt-3">${esc(L2(q.en, q.fr))}</h2>
-          <p class="text-[15px] text-[#425268] mt-1">${esc(q.falls ? L2('Your answer goes on the page for your medical team.', 'Votre réponse va sur la page pour l’équipe médicale.') : L2('Since your last visit. Tap one.', 'Depuis votre dernière visite. Touchez une réponse.'))}</p>
-          <div class="ck-opts mt-4">${vals.map((v) => `<button type="button" data-ck="${v}" class="tactile-btn ck-o${ans[q.k] === v ? ' on' : ''}" aria-pressed="${ans[q.k] === v}">${q.falls ? `<span class="ck-n" aria-hidden="true">${v === 2 ? '2+' : v}</span>` : ckFaceSvg(v, 40)}<span>${esc(ckWord(q, v))}</span></button>`).join('')}</div>
-          ${i > 0 ? `<button type="button" data-ck="back" class="tactile-btn mt-4 min-h-[48px] px-4 rounded-xl bg-[#F0EBE1] border border-[#D6CFC0] text-[#1E2634] font-bold text-[15px]">‹ ${esc(L2('Back', 'Retour'))}</button>` : ''}
+          <p class="text-[15px] text-[#425268] mt-1">${esc(L2('Since your last visit. Tap one.', 'Depuis votre dernière visite. Touchez une réponse.'))}</p>
+          <div class="ck-opts mt-4">${opts.map(([v]) => `<button type="button" data-ck="${v}" class="tactile-btn ck-o${ans[k] === v ? ' on' : ''}" aria-pressed="${ans[k] === v}">${face ? ckFaceSvg(v, 40) : `<span class="ck-dot ck-d${q.count ? 2 - v : v}" aria-hidden="true"></span>`}<span>${esc(ckWord(k, v))}</span></button>`).join('')}</div>
+          ${i > 0 ? `<button type="button" data-ck="back" class="tactile-btn mt-5 min-h-[48px] px-4 rounded-xl bg-[#F0EBE1] border border-[#D6CFC0] text-[#1E2634] font-bold text-[15px]">‹ ${esc(L2('Back', 'Retour'))}</button>` : ''}
         </div>`;
         applyLang(ckBox);
         const f = ckBox.querySelector('.ck-o'); if (f) f.focus();
@@ -11625,9 +11673,9 @@
         const a = b.dataset.ck;
         if (a === 'close') { close(); return; }
         if (a === 'back') { i = Math.max(0, i - 1); draw(); return; }
-        ans[CK_Q[i].k] = Number(a);
-        if (i < CK_Q.length - 1) { i++; draw(); return; }
-        checkins.unshift(Object.assign({ at: Date.now() }, ans)); saveCheckins();
+        ans[keys[i]] = Number(a);
+        if (i < keys.length - 1) { i++; draw(); return; }
+        checkins.unshift({ at: Date.now(), keys: keys.slice(), a: Object.assign({}, ans) }); saveCheckins();
         close(); showToast(L2('Check-in saved. It’s on your medical team’s page.', 'Suivi enregistré. Il est sur la page de votre équipe médicale.'));
       });
       ckBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
@@ -11639,11 +11687,11 @@
     function readyParts() {
       const has = (id) => !!String((SID(id) || {}).answer || '').trim();
       return [
-        { ok: has('who') && !!upcomingISO(), en: 'Visit details', fr: 'Détails de la visite', go: 'who' },
-        { ok: has('concerns'), en: 'Why you’re going', fr: 'Raison de la visite', go: 'concerns' },
-        { ok: medsList.length > 0 || has('meds'), en: 'Medicines', fr: 'Médicaments', go: 'meds' },
-        { ok: chosen().length > 0, en: 'Questions', fr: 'Questions', go: 'ideas' },
-        { ok: ckRecent(), en: 'Check-in', fr: 'Suivi', ck: true }];
+        { ok: has('who') && !!upcomingISO(), en: 'Visit details', fr: 'Détails de la visite', go: 'who', ic: 'calendar' },
+        { ok: has('concerns'), en: 'Why you’re going', fr: 'Raison de la visite', go: 'concerns', ic: 'speak' },
+        { ok: medsList.length > 0 || has('meds'), en: 'Medicines', fr: 'Médicaments', go: 'meds', ic: 'pill' },
+        { ok: chosen().length > 0, en: 'Questions', fr: 'Questions', go: 'ideas', ic: 'help' },
+        { ok: ckRecent(), en: 'Check-in', fr: 'Suivi', ck: true, ic: 'steth' }];
     }
     function homePulse() {
       const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero');
@@ -11655,13 +11703,22 @@
       let h = '';
       if (iso) {
         const left = parts.map((x, i) => [x, i]).filter(([x]) => !x.ok);
+        // Rama, 1 Dec: drawn like the app's own road map — Prepare (its parts as icons, ✓ when done) → Visit (the date) → Remember
+        const when = new Date(iso + 'T00:00').toLocaleDateString(lang === 'fr' ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' });
+        const ic = (x) => `<span role="img" class="hp-pi${x.ok ? ' ok' : ''}" aria-label="${esc(L2(x.en, x.fr) + (x.ok ? L2(': done', ' : fait') : L2(': still to do', ' : à faire')))}">${WHI(x.ic, 12)}${x.ok ? '<span class="hp-tk" aria-hidden="true">✓</span>' : ''}</span>`;
         h += `<div class="hp-card"><div class="hp-row"><b>${esc(L2('Ready for your visit', 'Prêt pour votre visite'))}</b><span class="hp-n">${done} ${esc(L2('of', 'sur'))} ${parts.length}</span></div>
-          <div class="hp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${parts.length}" aria-valuenow="${done}" aria-label="${esc(L2('Ready', 'Prêt'))}"><span style="width:${Math.round(done / parts.length * 100)}%"></span></div>
-          ${left.length ? `<p class="hp-sub">${esc(L2('Still to do:', 'Encore à faire :'))}</p><div class="hp-chips">${left.map(([x, i]) => `<button type="button" class="tactile-btn hp-chip" data-hp="${i}">${esc(L2(x.en, x.fr))} ›</button>`).join('')}</div>`
+          <div class="hp-rm" role="group" aria-label="${esc(L2('Where you are', 'Où vous en êtes'))}">
+            <span class="hp-ph now"><span class="hp-pn">${esc(L2('Prepare', 'Préparer'))}</span><span class="hp-pis">${parts.map(ic).join('')}</span></span>
+            <span class="hp-ar" aria-hidden="true">›</span>
+            <span class="hp-ph later" role="img" aria-label="${esc(L2('Visit, ', 'Visite, ') + when)}">${WHI('mic', 16)}<small data-notr>${esc(when)}</small></span>
+            <span class="hp-ar" aria-hidden="true">›</span>
+            <span class="hp-ph later" role="img" aria-label="${esc(L2('Remember', 'Retenir'))}">${WHI('clipcheck', 18)}</span>
+          </div>
+          ${left.length ? `<div class="hp-chips">${left.map(([x, i]) => `<button type="button" class="tactile-btn hp-chip" data-hp="${i}">+ ${esc(L2(x.en, x.fr))}</button>`).join('')}</div>`
             : `<p class="hp-sub">✓ ${esc(L2('All set. Tap Next to see your pages.', 'Tout est prêt. Touchez Suivant pour voir vos pages.'))}</p>`}</div>`;
       } else {
         h += `<div class="hp-card"><div class="hp-row"><b>${esc(L2('How have things been?', 'Comment ça va ces temps-ci ?'))}</b></div>
-          <p class="hp-sub">${esc(L2('Four quick taps. Your doctor sees how you’ve been between visits.', 'Quatre touches rapides. Votre médecin voit comment vous allez entre les visites.'))}</p>
+          <p class="hp-sub">${esc(L2('Four quick taps, picked for your health. Your doctor sees how you’ve been between visits.', 'Quatre touches rapides, choisies pour votre santé. Votre médecin voit comment vous allez entre les visites.'))}</p>
           <button type="button" class="tactile-btn hp-go" data-hp="ck">${esc(ckRecent() ? L2('Check in again', 'Refaire le suivi') : L2('Start check-in', 'Commencer le suivi'))}</button></div>`;
       }
       if (!iso && lv && lv.todo && lv.todo.length) {   // with a visit booked, the Ready card is enough here; the pages show the rest
@@ -11698,9 +11755,10 @@
         if (todo || meds) h += `<h2>${head}</h2>${todo ? `<p><b>${fr ? 'Prochaines étapes données' : 'Next steps given'}</b></p><ul>${todo}</ul>` : ''}${meds ? `<p><b>${fr ? 'Changements de médicaments entendus' : 'Medicine changes heard'}</b></p><ul>${meds}</ul>` : ''}`;
       }
       if (forTeam && cks.length) {
-        const row = (c) => `<tr><td>${esc(new Date(c.at).toLocaleDateString(fr ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }))}</td>${CK_Q.map((q) => `<td>${c[q.k] === undefined ? '–' : esc(ckWord(q, c[q.k]))}</td>`).join('')}</tr>`;
-        h += `<h2>${fr ? 'Suivis du patient' : 'Patient check-ins'}</h2><table class="ck-t"><thead><tr><th>${fr ? 'Date' : 'Date'}</th>${[L2('Overall', 'En général'), L2('Sleep', 'Sommeil'), L2('Getting around', 'Déplacements'), L2('Falls', 'Chutes')].map((t) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${cks.map(row).join('')}</tbody></table>
-          <p class="foot">${fr ? 'Réponses du patient, en une touche (Bien / Moyen / Difficile), du plus ancien au plus récent.' : 'The patient’s own one-tap answers (Good / Okay / Hard), oldest to newest.'}</p>`;
+        const cols = []; cks.forEach((c) => (c.keys || Object.keys(ckAns(c)).filter((k) => CK_BANK[k])).forEach((k) => { if (CK_BANK[k] && !cols.includes(k)) cols.push(k); }));
+        const row = (c) => `<tr><td>${esc(new Date(c.at).toLocaleDateString(fr ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }))}</td>${cols.map((k) => `<td>${ckAns(c)[k] === undefined ? '–' : esc(ckWord(k, ckAns(c)[k]))}</td>`).join('')}</tr>`;
+        h += `<h2>${fr ? 'Suivis du patient' : 'Patient check-ins'}</h2><table class="ck-t"><thead><tr><th>Date</th>${cols.map((k) => `<th>${esc(CK_BANK[k].s[fr ? 1 : 0])}</th>`).join('')}</tr></thead><tbody>${cks.map(row).join('')}</tbody></table>
+          <p class="foot">${fr ? 'Réponses du patient, en une touche, du plus ancien au plus récent. Questions choisies selon la raison de la visite, ses visites récentes et ses problèmes de santé.' : 'The patient’s own one-tap answers, oldest to newest. Questions chosen from the reason for this visit, their recent visits and their health conditions.'}</p>`;
       }
       return h;
     }
@@ -11718,6 +11776,17 @@
       .hp-sub { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: #425268; } .hp-sub2 { font-size: 14px; color: #5B6777; white-space: nowrap; }
       .hp-bar { height: 10px; border-radius: 99px; background: #EDE7DA; margin-top: 10px; overflow: hidden; }
       .hp-bar span { display: block; height: 100%; border-radius: 99px; background: #3B5E42; }
+      .hp-rm { display: flex; align-items: center; gap: 3px; margin-top: 12px; min-width: 0; }
+      .hp-ph { display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; min-height: 44px; }
+      .hp-ph.now { flex: 0 0 auto; flex-direction: column; align-items: stretch; gap: 2px; padding: 4px 6px 5px; border-radius: 16px; background: #F0EBE1; border: 1px solid #D6CFC0; }
+      .hp-pn { font-size: 11px; font-weight: 700; color: #3B5E42; text-align: center; }
+      .hp-pis { display: grid; grid-template-columns: repeat(5, 22px); gap: 7px; justify-content: center; padding-top: 3px; } .hp-pis > .hp-pi { margin: 0 !important; }
+      .hp-pi { flex: none; position: relative; width: 22px; height: 22px; border-radius: 999px; border: 1.5px dashed #C2793F; background: #FBEDE4; color: #9A3A1F; display: inline-flex; align-items: center; justify-content: center; }
+      .hp-pi.ok { border: 1.5px solid #3B5E42; background: #E5EFE7; color: #2F5236; }
+      .hp-tk { position: absolute; top: -5px; right: -5px; width: 13px; height: 13px; border-radius: 99px; background: #3B5E42; color: #fff; font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+      .hp-ph.later { flex: 1 1 0; min-width: 34px; flex-direction: column; justify-content: center; gap: 1px; padding: 5px 2px; border-radius: 16px; border: 1px solid #C9C1B2; color: #425268; align-self: stretch; }
+      .hp-ph.later small { font-size: 11px; font-weight: 600; color: #425268; line-height: 1.1; white-space: nowrap; }
+      .hp-ar { flex: none; color: #9AA1AB; font-weight: 700; }
       .hp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
       .hp-chip { display: inline-flex !important; width: auto !important; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 14px; background: #FBEDE4; border: 1.5px solid #E2B9A6; color: #7A2E12; font-weight: 700; font-size: 15px; }
       .hp-p { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 15.5px; color: #1E2634; text-align: left; cursor: pointer; }
@@ -11731,7 +11800,7 @@
       .ck-opts { display: flex; flex-direction: column; gap: 12px; }
       .ck-o { min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 18px; background: #fff; border: 2px solid #D6CFC0; font: inherit; font-size: 18px; font-weight: 700; color: #1E2634; text-align: left; }
       .ck-o.on { background: #E5EFE7; border-color: #3B5E42; }
-      .ck-n { width: 40px; height: 40px; border-radius: 99px; border: 2px solid #425268; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+      .ck-dot { flex: none; width: 22px; height: 22px; border-radius: 99px; border: 2px solid currentColor; } .ck-d2 { color: #2F6B3A; background: #DCEBDF; } .ck-d1 { color: #8A5A0B; background: #F6E7C8; } .ck-d0 { color: #9A3A1F; background: #F6DACF; }
       .ck-t { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0; } .ck-t th, .ck-t td { border: 1px solid #DDD6C8; padding: 4px 6px; text-align: left; } .ck-t th { background: #F4F0E8; }
       #screenLanding.hs-welcome #homeFact { display: none !important; }`; document.head.appendChild(st); }
 
