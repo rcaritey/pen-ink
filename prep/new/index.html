@@ -6555,8 +6555,48 @@
         if (k < ph && first > -1) return `<button type="button" class="rm-ph done" data-phase="${k}" aria-label="${esc(name + L2(' — done. Go back to it', ' — terminé. Y retourner'))}"><span class="rm-ic">${WHI(PH_IC[k], 18)}<span class="pg-tick" aria-hidden="true"></span></span><span class="rm-t">${name}</span><span class="pg-tip">${name} ✓</span></button>`;
         return `<span class="rm-ph later" aria-label="${esc(L2('Coming up: ', 'À venir : ') + name)}"><span class="rm-ic" aria-hidden="true">${WHI(PH_IC[k], 18)}</span><span class="rm-t">${name}</span><span class="pg-tip">${L2('Coming up: ', 'À venir : ')}${name}</span></span>`;
       };
-      el.innerHTML = `<span class="rm" role="navigation" aria-label="${esc(L2('Where you are', 'Où vous en êtes'))}">${[0, 1, 2].map(pill).join('')}</span>`;
+      // Rama, 1 Dec: calmer road map — just the three steps, the current one stands out with "2 of 7"; tapping it opens
+      // the full detail (the part icons) and tapping again closes it. Finished steps keep their tick and still go back.
+      const name = L2(PH_NAMES[ph][0], PH_NAMES[ph][1]);
+      const isOpen = !!window.__rmOpen;
+      const now = `<button type="button" class="rm-cur" data-rmopen="${isOpen ? 0 : 1}" aria-expanded="${isOpen}" aria-controls="rmList" aria-label="${esc(name + ': ' + L2('part ', 'partie ') + (at + 1) + L2(' of ', ' sur ') + inPhase.length + '. ' + (isOpen ? L2('Tap to hide the parts', 'Touchez pour cacher les parties') : L2('Tap to see all the parts', 'Touchez pour voir toutes les parties')))}"><span class="rm-ic" aria-hidden="true">${WHI(PH_IC[ph], 18)}</span><span class="rm-ct"><b>${name}</b><small>${at + 1} ${L2('of', 'sur')} ${inPhase.length}</small></span><span class="rm-dots" aria-hidden="true">${inPhase.map((p, i) => `<i class="${i < at ? 'd' : i === at ? 'n' : ''}"></i>`).join('')}</span><span class="rm-chev" aria-hidden="true">${isOpen ? '▴' : '▾'}</span></button>`;
+      // the full detail: a plain list under the bar — each part by name, ticked when done, the current one marked;
+      // parts already reached can be tapped to go back to them
+      const list = !isOpen ? '' : `<div id="rmList" class="rm-list" role="list">${inPhase.map((p, i) => {
+          const can = firstOf(p, ph) <= reachedMax && i !== at, st = i < at ? 'd' : i === at ? 'n' : 'l';
+          const inner = `<span class="rm-li-ic" aria-hidden="true">${i < at ? '✓' : WHI(p.icon, 16)}</span><span class="rm-li-t">${L2(p.en, p.fr)}</span><span class="rm-li-s">${i === at ? L2('You are here', 'Vous êtes ici') : i < at ? L2('Done', 'Fait') : ''}</span>`;
+          return can ? `<button type="button" role="listitem" class="rm-li ${st}" data-part="${p.k}">${inner}</button>` : `<div role="listitem" class="rm-li ${st}"${i === at ? ' aria-current="step"' : ''}>${inner}</div>`;
+        }).join('')}</div>`;
+      el.innerHTML = `<span class="rm rm-calm" role="navigation" aria-label="${esc(L2('Where you are', 'Où vous en êtes'))}">${[0, 1, 2].map((k) => (k === ph ? now : pill(k))).join('')}</span>${list}`;
     }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('#stepSubtitle [data-rmopen]'); if (!b) return;
+      e.stopImmediatePropagation();   // the 'tap outside closes it' check below must not see this tap
+      window.__rmOpen = b.dataset.rmopen === '1'; partRow(steps[currentIndex]);
+      const f = document.querySelector('#stepSubtitle .rm-cur'); if (f) f.focus();
+    });
+    document.addEventListener('click', (e) => { if (window.__rmOpen && e.target.isConnected && !e.target.closest('#stepSubtitle')) { window.__rmOpen = false; try { partRow(steps[currentIndex]); } catch (x) { console.warn('Road map', x); } } });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && window.__rmOpen) { window.__rmOpen = false; partRow(steps[currentIndex]); } });
+    // the detail closes again when the screen changes, so every screen starts calm
+    { const gtR = goTo; goTo = function () { window.__rmOpen = false; return gtR.apply(this, arguments); }; }
+    { const st = document.createElement('style'); st.textContent = `
+      .rm-calm { gap: 6px; }
+      .rm-cur { flex: 1 1 auto; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 4px 12px 4px 8px; border-radius: 999px; background: #3B5E42; color: #fff; border: 0; font: inherit; cursor: pointer; text-align: left; }
+      .rm-cur .rm-ic { color: #fff; flex: none; }
+      .rm-ct { display: flex; flex-direction: column; line-height: 1.1; min-width: 0; } .rm-ct b { font-size: 15px; font-weight: 700; } .rm-ct small { font-size: 12px; font-weight: 600; opacity: .9; }
+      .rm-dots { display: flex; gap: 4px; margin-left: auto; } .rm-dots i { width: 7px; height: 7px; border-radius: 99px; background: rgba(255,255,255,.35); } .rm-dots i.d { background: #CFE3D3; } .rm-dots i.n { background: #fff; width: 16px; }
+      .rm-chev { font-size: 13px; opacity: .9; }
+      .rm-close { flex: none; width: 44px; min-height: 44px; border-radius: 999px; background: #F0EBE1; border: 1px solid #D6CFC0; color: #1E2634; font-size: 15px; font-weight: 700; cursor: pointer; }
+      #stepSubtitle { position: relative; }
+      .rm-list { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 60; background: #fff; border: 1px solid #D6CFC0; border-radius: 18px; padding: 6px; box-shadow: 0 2px 4px rgba(60,50,30,.08), 0 18px 40px -16px rgba(60,50,30,.4); display: flex; flex-direction: column; }
+      .rm-li { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 4px 10px; border-radius: 12px; background: none; border: 0; font: inherit; font-size: 16px; color: #1E2634; text-align: left; }
+      button.rm-li { cursor: pointer; } button.rm-li:hover { background: #F4F0E8; }
+      .rm-li-ic { flex: none; width: 28px; height: 28px; border-radius: 99px; display: flex; align-items: center; justify-content: center; border: 1.5px solid #C9C1B2; color: #5B6777; font-size: 14px; font-weight: 700; }
+      .rm-li.d .rm-li-ic { background: #3B5E42; border-color: #3B5E42; color: #fff; } .rm-li.n { background: #E5EFE7; font-weight: 700; } .rm-li.n .rm-li-ic { border-color: #3B5E42; color: #2F5236; }
+      .rm-li-t { flex: 1; min-width: 0; } .rm-li-s { font-size: 13px; font-weight: 600; color: #3B5E42; white-space: nowrap; }
+      .rm-li.l { color: #425268; }
+      @container (max-width: 420px) { .rm-dots { display: none; } }`; document.head.appendChild(st); }
+
     document.addEventListener('click', (e) => {
       const b = e.target.closest('#stepSubtitle [data-phase]'); if (!b) return;
       const i = steps.findIndex((x) => x.phaseIndex === Number(b.dataset.phase) && partOf(x)); if (i > -1) { hush(true); goTo(i); }
