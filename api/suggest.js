@@ -163,6 +163,7 @@ function cleanList(value, max = LIMITS.list) {
  * @property {string} seeing
  * @property {string} purpose
  * @property {string} goal
+ * @property {string} [matters] what matters most in their life (Rama, 1 Dec)
  * @property {string} about
  * @property {string} conditions
  * @property {string} team
@@ -193,6 +194,7 @@ export function buildPrompt(p) {
   add('Seeing', p.seeing || 'Family doctor (not stated, so assume a family doctor)');
   add('Appointment is for', p.purpose);
   add('What they want to get out of this appointment', p.goal);
+  add('What matters most in their life right now', p.matters || '');
   add('Age, height and weight', p.about);
   add('Health conditions', p.conditions);
   add('Medications', p.meds.length ? p.meds.map((m) => `- ${m}`).join('\n') : '');
@@ -1398,6 +1400,7 @@ export default async function handler(req, res) {
       seeing: clean(body.seeing, LIMITS.seeing),
       purpose: clean(body.purpose, LIMITS.purpose),
       goal: clean(body.goal, LIMITS.purpose),
+      matters: clean(body.matters, LIMITS.purpose),
       about: clean(body.about, 120),
       conditions: clean(body.conditions, LIMITS.conditions),
       team: clean(body.team, LIMITS.team),

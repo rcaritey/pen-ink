@@ -616,3 +616,105 @@ for code, tr in T.items():
     print('updated', code)
 missing = sorted(set(c.stem for c in root.glob('*.json')) - set(T))
 if missing: print('no facts yet for:', missing)
+
+# ---- What matters most step and the "Good news:" label (Rama, 1 Dec) ----
+EN2 = ['What matters to you', 'What matters most to you in your life right now?',
+       'Tap any that fit, or say it in your own words. It goes at the top of your pages.',
+       'Staying independent at home', 'Time with family and friends', 'Getting around on my own', 'Less pain', 'Keeping my mind sharp', 'A hobby I love',
+       'Tap above, or say what matters most...', 'Say or type what matters most to you...',
+       'From last time. If it’s still right, tap Next. Or change it.', 'Good news:',
+       'What matters most to me', 'What matters most to the patient', 'What matters most to them']
+T2 = {
+'es': ['Lo que le importa', '¿Qué es lo que más le importa en su vida ahora mismo?', 'Toque lo que corresponda, o dígalo con sus propias palabras. Irá al principio de sus páginas.',
+       'Seguir siendo independiente en casa', 'Tiempo con la familia y los amigos', 'Moverme por mi cuenta', 'Menos dolor', 'Mantener la mente ágil', 'Una afición que me encanta',
+       'Toque arriba, o diga lo que más le importa...', 'Diga o escriba lo que más le importa...', 'De la última vez. Si sigue siendo así, toque Siguiente. O cámbielo.', 'Buena noticia:',
+       'Lo que más me importa', 'Lo que más le importa al paciente', 'Lo que más le importa a la persona'],
+'pt': ['O que importa para você', 'O que mais importa para você na sua vida agora?', 'Toque no que combina com você, ou diga com as suas palavras. Vai no topo das suas páginas.',
+       'Continuar independente em casa', 'Tempo com a família e os amigos', 'Me locomover sozinho(a)', 'Menos dor', 'Manter a mente afiada', 'Um passatempo que adoro',
+       'Toque acima, ou diga o que mais importa...', 'Diga ou escreva o que mais importa para você...', 'Da última vez. Se ainda estiver certo, toque em Seguinte. Ou mude.', 'Boa notícia:',
+       'O que mais importa para mim', 'O que mais importa para o paciente', 'O que mais importa para a pessoa'],
+'it': ['Ciò che conta per lei', 'Cosa conta di più per lei nella sua vita in questo momento?', 'Tocchi ciò che la rispecchia, o lo dica con parole sue. Andrà in cima alle sue pagine.',
+       'Restare indipendente a casa', 'Tempo con famiglia e amici', 'Muovermi da solo/a', 'Meno dolore', 'Mantenere la mente lucida', 'Un hobby che amo',
+       'Tocchi sopra, o dica cosa conta di più...', 'Dica o scriva cosa conta di più per lei...', 'Dall’ultima volta. Se è ancora così, tocchi Avanti. Oppure lo cambi.', 'Buona notizia:',
+       'Ciò che conta di più per me', 'Ciò che conta di più per il paziente', 'Ciò che conta di più per la persona'],
+'pl': ['Co jest dla Pana/Pani ważne', 'Co jest dla Pana/Pani teraz najważniejsze w życiu?', 'Proszę dotknąć tego, co pasuje, albo powiedzieć to własnymi słowami. Znajdzie się na górze Pana/Pani stron.',
+       'Samodzielność w domu', 'Czas z rodziną i przyjaciółmi', 'Samodzielne poruszanie się', 'Mniej bólu', 'Sprawny umysł', 'Ulubione hobby',
+       'Proszę dotknąć powyżej albo powiedzieć, co najważniejsze...', 'Proszę powiedzieć lub napisać, co jest dla Pana/Pani najważniejsze...', 'Z ostatniego razu. Jeśli nadal aktualne, proszę dotknąć Dalej. Albo zmienić.', 'Dobra wiadomość:',
+       'Co jest dla mnie najważniejsze', 'Co jest najważniejsze dla pacjenta', 'Co jest najważniejsze dla tej osoby'],
+'ru': ['Что для вас важно', 'Что для вас сейчас важнее всего в жизни?', 'Нажмите то, что подходит, или скажите своими словами. Это будет в начале ваших страниц.',
+       'Оставаться самостоятельным дома', 'Время с семьёй и друзьями', 'Передвигаться самостоятельно', 'Меньше боли', 'Сохранять ясность ума', 'Любимое занятие',
+       'Нажмите выше или скажите, что важнее всего...', 'Скажите или напишите, что для вас важнее всего...', 'С прошлого раза. Если всё так же, нажмите «Дальше». Или измените.', 'Хорошая новость:',
+       'Что для меня важнее всего', 'Что важнее всего для пациента', 'Что важнее всего для этого человека'],
+'uk': ['Що для вас важливо', 'Що для вас зараз найважливіше в житті?', 'Натисніть те, що підходить, або скажіть своїми словами. Це буде на початку ваших сторінок.',
+       'Залишатися самостійним удома', 'Час із родиною та друзями', 'Пересуватися самостійно', 'Менше болю', 'Зберігати ясність розуму', 'Улюблене заняття',
+       'Натисніть вище або скажіть, що найважливіше...', 'Скажіть або напишіть, що для вас найважливіше...', 'З минулого разу. Якщо все так само, натисніть «Далі». Або змініть.', 'Добра новина:',
+       'Що для мене найважливіше', 'Що найважливіше для пацієнта', 'Що найважливіше для цієї людини'],
+'el': ['Τι σας ενδιαφέρει', 'Τι έχει τη μεγαλύτερη σημασία για εσάς στη ζωή σας αυτή τη στιγμή;', 'Πατήστε ό,τι σας ταιριάζει ή πείτε το με δικά σας λόγια. Θα μπει στην αρχή των σελίδων σας.',
+       'Να μένω ανεξάρτητος/η στο σπίτι', 'Χρόνος με οικογένεια και φίλους', 'Να μετακινούμαι μόνος/η', 'Λιγότερος πόνος', 'Να μένει το μυαλό μου κοφτερό', 'Ένα χόμπι που αγαπώ',
+       'Πατήστε παραπάνω ή πείτε τι μετράει περισσότερο...', 'Πείτε ή γράψτε τι μετράει περισσότερο για εσάς...', 'Από την προηγούμενη φορά. Αν ισχύει ακόμα, πατήστε Επόμενο. Ή αλλάξτε το.', 'Καλά νέα:',
+       'Τι μετράει περισσότερο για μένα', 'Τι μετράει περισσότερο για τον ασθενή', 'Τι μετράει περισσότερο για το άτομο'],
+'tl': ['Ang mahalaga sa inyo', 'Ano ang pinakamahalaga sa inyo sa buhay ngayon?', 'I-tap ang mga angkop, o sabihin sa sarili ninyong salita. Ilalagay ito sa itaas ng inyong mga pahina.',
+       'Manatiling malaya at kaya ang sarili sa bahay', 'Oras kasama ang pamilya at mga kaibigan', 'Makapaglakad-lakad nang mag-isa', 'Mas kaunting sakit', 'Manatiling matalas ang isip', 'Isang libangang mahal ko',
+       'I-tap sa itaas, o sabihin ang pinakamahalaga...', 'Sabihin o i-type ang pinakamahalaga sa inyo...', 'Mula noong huli. Kung tama pa rin, i-tap ang Susunod. O palitan ito.', 'Magandang balita:',
+       'Ang pinakamahalaga sa akin', 'Ang pinakamahalaga sa pasyente', 'Ang pinakamahalaga sa kanya'],
+'vi': ['Điều quan trọng với bạn', 'Điều gì quan trọng nhất với bạn trong cuộc sống lúc này?', 'Chạm vào những gì phù hợp, hoặc nói bằng lời của bạn. Điều này sẽ nằm đầu các trang của bạn.',
+       'Tự lập ở nhà', 'Thời gian bên gia đình và bạn bè', 'Tự đi lại được', 'Bớt đau', 'Giữ đầu óc minh mẫn', 'Một sở thích tôi yêu',
+       'Chạm ở trên, hoặc nói điều quan trọng nhất...', 'Nói hoặc gõ điều quan trọng nhất với bạn...', 'Từ lần trước. Nếu vẫn đúng, chạm Tiếp theo. Hoặc thay đổi.', 'Tin vui:',
+       'Điều quan trọng nhất với tôi', 'Điều quan trọng nhất với bệnh nhân', 'Điều quan trọng nhất với người này'],
+'ko': ['나에게 중요한 것', '지금 내 삶에서 가장 중요한 것은 무엇인가요?', '해당하는 것을 누르거나 내 말로 말해 주세요. 페이지 맨 위에 들어갑니다.',
+       '집에서 스스로 생활하기', '가족·친구와 보내는 시간', '혼자서 다니기', '통증 줄이기', '정신을 맑게 유지하기', '좋아하는 취미',
+       '위에서 누르거나 가장 중요한 것을 말해 주세요...', '가장 중요한 것을 말하거나 입력하세요...', '지난번 내용입니다. 그대로라면 다음을 누르세요. 아니면 바꾸세요.', '좋은 소식:',
+       '나에게 가장 중요한 것', '환자에게 가장 중요한 것', '이분에게 가장 중요한 것'],
+'zh': ['对您重要的事', '现在，生活中对您最重要的是什么？', '点选符合的，或用您自己的话说。它会放在您页面的最上面。',
+       '在家里保持独立', '和家人朋友在一起', '能自己出门走动', '少一些疼痛', '保持头脑清楚', '我喜欢的爱好',
+       '点选上面的，或说出最重要的事...', '说出或写下对您最重要的事...', '这是上次的内容。如果没变，请点“下一个”。或者修改。', '好消息：',
+       '对我最重要的事', '对病人最重要的事', '对这位病人最重要的事'],
+'yue': ['對你重要嘅嘢', '而家，生活入面對你最重要嘅係乜嘢？', '揀啱你嘅，或者用你自己嘅說話講。佢會放喺你頁面最頂。',
+        '喺屋企保持獨立', '同屋企人同朋友相處', '可以自己出街行動', '少啲痛', '保持頭腦清醒', '我鍾意嘅興趣',
+        '揀上面嘅，或者講出最重要嘅嘢...', '講出或者寫低對你最重要嘅嘢...', '呢個係上次嘅內容。如果冇變，請撳「下一個」。或者改佢。', '好消息：',
+        '對我最重要嘅嘢', '對病人最重要嘅嘢', '對呢位病人最重要嘅嘢'],
+'ar': ['ما يهمّك', 'ما أهمّ شيء بالنسبة لك في حياتك الآن؟', 'اضغط على ما يناسبك، أو قُله بكلماتك. سيظهر في أعلى صفحاتك.',
+       'البقاء مستقلًا في البيت', 'الوقت مع العائلة والأصدقاء', 'التنقّل بنفسي', 'ألم أقل', 'الحفاظ على صفاء الذهن', 'هواية أحبّها',
+       'اضغط أعلاه، أو قل ما يهمّك أكثر...', 'قل أو اكتب ما يهمّك أكثر...', 'من المرة السابقة. إذا كان ما زال صحيحًا، اضغط التالي. أو غيّره.', 'خبر سار:',
+       'ما يهمّني أكثر', 'ما يهمّ المريض أكثر', 'ما يهمّ هذا الشخص أكثر'],
+'fa': ['آنچه برایتان مهم است', 'الان مهم‌ترین چیز در زندگی‌تان چیست؟', 'هر کدام را که مناسب است لمس کنید، یا با کلمات خودتان بگویید. بالای صفحه‌هایتان می‌آید.',
+       'مستقل ماندن در خانه', 'وقت با خانواده و دوستان', 'رفت‌وآمد به‌تنهایی', 'درد کمتر', 'ذهن هوشیار', 'سرگرمی‌ای که دوست دارم',
+       'بالا را لمس کنید، یا بگویید چه چیزی مهم‌تر است...', 'بگویید یا بنویسید چه چیزی برایتان مهم‌تر است...', 'از دفعهٔ قبل. اگر هنوز درست است، «بعدی» را بزنید. یا تغییرش دهید.', 'خبر خوب:',
+       'آنچه برای من مهم‌تر است', 'آنچه برای بیمار مهم‌تر است', 'آنچه برای این فرد مهم‌تر است'],
+'ur': ['آپ کے لیے کیا اہم ہے', 'اس وقت آپ کی زندگی میں سب سے اہم کیا ہے؟', 'جو مناسب ہو اسے چھوئیں، یا اپنے الفاظ میں بتائیں۔ یہ آپ کے صفحات کے اوپر آئے گا۔',
+       'گھر میں خود مختار رہنا', 'خاندان اور دوستوں کے ساتھ وقت', 'خود آنا جانا', 'کم درد', 'ذہن کو تیز رکھنا', 'میرا پسندیدہ مشغلہ',
+       'اوپر چھوئیں، یا بتائیں کہ سب سے اہم کیا ہے...', 'بولیں یا لکھیں کہ آپ کے لیے سب سے اہم کیا ہے...', 'پچھلی بار سے۔ اگر اب بھی درست ہے تو اگلا دبائیں۔ یا اسے بدلیں۔', 'خوشخبری:',
+       'میرے لیے سب سے اہم', 'مریض کے لیے سب سے اہم', 'اس شخص کے لیے سب سے اہم'],
+'hi': ['आपके लिए क्या ज़रूरी है', 'इस समय आपकी ज़िंदगी में सबसे ज़रूरी क्या है?', 'जो सही लगे उसे छुएँ, या अपने शब्दों में बताएँ। यह आपके पेज में सबसे ऊपर होगा।',
+       'घर पर आत्मनिर्भर रहना', 'परिवार और दोस्तों के साथ समय', 'ख़ुद आना-जाना', 'कम दर्द', 'दिमाग़ तेज़ रखना', 'मेरा पसंदीदा शौक',
+       'ऊपर छुएँ, या बताएँ कि सबसे ज़रूरी क्या है...', 'बोलें या लिखें कि आपके लिए सबसे ज़रूरी क्या है...', 'पिछली बार से। अगर अब भी सही है, तो अगला छुएँ। या इसे बदलें।', 'अच्छी ख़बर:',
+       'मेरे लिए सबसे ज़रूरी', 'मरीज़ के लिए सबसे ज़रूरी', 'इस व्यक्ति के लिए सबसे ज़रूरी'],
+'pa': ['ਤੁਹਾਡੇ ਲਈ ਕੀ ਜ਼ਰੂਰੀ ਹੈ', 'ਇਸ ਵੇਲੇ ਤੁਹਾਡੀ ਜ਼ਿੰਦਗੀ ਵਿੱਚ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ ਕੀ ਹੈ?', 'ਜੋ ਠੀਕ ਲੱਗੇ ਉਸਨੂੰ ਛੂਹੋ, ਜਾਂ ਆਪਣੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਦੱਸੋ। ਇਹ ਤੁਹਾਡੇ ਪੰਨਿਆਂ ਦੇ ਸਭ ਤੋਂ ਉੱਤੇ ਹੋਵੇਗਾ।',
+       'ਘਰ ਵਿੱਚ ਆਤਮਨਿਰਭਰ ਰਹਿਣਾ', 'ਪਰਿਵਾਰ ਅਤੇ ਦੋਸਤਾਂ ਨਾਲ ਸਮਾਂ', 'ਆਪੇ ਆਉਣਾ-ਜਾਣਾ', 'ਘੱਟ ਦਰਦ', 'ਦਿਮਾਗ਼ ਤੇਜ਼ ਰੱਖਣਾ', 'ਮੇਰਾ ਮਨਪਸੰਦ ਸ਼ੌਕ',
+       'ਉੱਤੇ ਛੂਹੋ, ਜਾਂ ਦੱਸੋ ਕਿ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ ਕੀ ਹੈ...', 'ਬੋਲੋ ਜਾਂ ਲਿਖੋ ਕਿ ਤੁਹਾਡੇ ਲਈ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ ਕੀ ਹੈ...', 'ਪਿਛਲੀ ਵਾਰ ਤੋਂ। ਜੇ ਹਾਲੇ ਵੀ ਠੀਕ ਹੈ, ਤਾਂ ਅੱਗੇ ਛੂਹੋ। ਜਾਂ ਇਸਨੂੰ ਬਦਲੋ।', 'ਚੰਗੀ ਖ਼ਬਰ:',
+       'ਮੇਰੇ ਲਈ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ', 'ਮਰੀਜ਼ ਲਈ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ', 'ਇਸ ਵਿਅਕਤੀ ਲਈ ਸਭ ਤੋਂ ਜ਼ਰੂਰੀ'],
+'gu': ['તમારા માટે શું મહત્ત્વનું છે', 'અત્યારે તમારા જીવનમાં સૌથી મહત્ત્વનું શું છે?', 'જે બંધબેસે તેને સ્પર્શ કરો, અથવા તમારા શબ્દોમાં કહો. તે તમારા પાનાંની સૌથી ઉપર આવશે.',
+       'ઘરે આત્મનિર્ભર રહેવું', 'પરિવાર અને મિત્રો સાથે સમય', 'જાતે હરવું-ફરવું', 'ઓછો દુખાવો', 'મન તેજ રાખવું', 'મારો ગમતો શોખ',
+       'ઉપર સ્પર્શ કરો, અથવા કહો કે સૌથી મહત્ત્વનું શું છે...', 'બોલો અથવા લખો કે તમારા માટે સૌથી મહત્ત્વનું શું છે...', 'ગયા વખતનું. જો હજી સાચું હોય તો આગળ દબાવો. અથવા બદલો.', 'સારા સમાચાર:',
+       'મારા માટે સૌથી મહત્ત્વનું', 'દર્દી માટે સૌથી મહત્ત્વનું', 'આ વ્યક્તિ માટે સૌથી મહત્ત્વનું'],
+'ta': ['உங்களுக்கு முக்கியமானது', 'இப்போது உங்கள் வாழ்க்கையில் உங்களுக்கு மிக முக்கியமானது எது?', 'பொருந்துவதைத் தொடுங்கள், அல்லது உங்கள் வார்த்தைகளில் சொல்லுங்கள். இது உங்கள் பக்கங்களின் மேலே வரும்.',
+       'வீட்டில் சுயமாக வாழ்வது', 'குடும்பம், நண்பர்களுடன் நேரம்', 'நானாகவே நடமாடுவது', 'குறைந்த வலி', 'மனதைக் கூர்மையாக வைத்திருப்பது', 'எனக்குப் பிடித்த பொழுதுபோக்கு',
+       'மேலே தொடுங்கள், அல்லது மிக முக்கியமானதைச் சொல்லுங்கள்...', 'உங்களுக்கு மிக முக்கியமானதைச் சொல்லுங்கள் அல்லது எழுதுங்கள்...', 'கடந்த முறையிலிருந்து. இன்னும் சரியாக இருந்தால், அடுத்து என்பதைத் தொடுங்கள். அல்லது மாற்றுங்கள்.', 'நல்ல செய்தி:',
+       'எனக்கு மிக முக்கியமானது', 'நோயாளிக்கு மிக முக்கியமானது', 'இவருக்கு மிக முக்கியமானது'],
+}
+for code, tr in T2.items():
+    assert len(tr) == len(EN2), (code, len(tr))
+    p = root / f'{code}.json'
+    d = json.loads(p.read_text(encoding='utf-8'))
+    d['strings'].update(dict(zip(EN2, tr)))
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+print('What matters most added to', len(T2), 'packs')
+
+# "Something else" (the last choice on What matters most and on Your goal)
+ELSE = {'es': 'Otra cosa', 'pt': 'Outra coisa', 'it': 'Altro', 'pl': 'Coś innego', 'ru': 'Другое', 'uk': 'Інше', 'el': 'Κάτι άλλο', 'tl': 'Iba pa', 'vi': 'Điều khác',
+        'ko': '기타', 'zh': '其他', 'yue': '其他', 'ar': 'شيء آخر', 'fa': 'چیز دیگر', 'ur': 'کچھ اور', 'hi': 'कुछ और', 'pa': 'ਕੁਝ ਹੋਰ', 'gu': 'બીજું કંઈક', 'ta': 'வேறு ஏதாவது'}
+for code, v in ELSE.items():
+    p = root / f'{code}.json'
+    d = json.loads(p.read_text(encoding='utf-8'))
+    d['strings'].setdefault('Something else', v)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

@@ -11223,24 +11223,44 @@
         more: { en: ['What are the 14?', 'Hearing loss, untreated vision loss, high blood pressure, high LDL (“bad”) cholesterol, diabetes, obesity, physical inactivity, smoking, too much alcohol, depression, social isolation, head injury, air pollution, and less education early in life.'],
                 fr: ['Quels sont les 14 ?', 'Perte auditive, perte de vision non traitée, hypertension, cholestérol LDL (« mauvais ») élevé, diabète, obésité, sédentarité, tabagisme, excès d’alcool, dépression, isolement social, traumatisme crânien, pollution de l’air et moins d’éducation dans la jeunesse.'] } },
     ];
-    const homeFactN = (() => {   // the next fact on each visit; if storage is off, a random one
-      try { const n = (parseInt(localStorage.getItem('wellheard-fact') || '-1', 10) + 1) % HOME_FACTS.length; localStorage.setItem('wellheard-fact', String(n)); return n; }
-      catch (e) { console.warn('Fact of the visit: storage off, picking at random', e); return Math.floor(Math.random() * HOME_FACTS.length); }
-    })();
-    function homeFact() {   // a quiet line under the greeting, so the home still fits a phone screen without scrolling
+    // two kinds (Rama, 1 Dec): the first six are about visits and what WellHeard does; the rest are good health news.
+    // The first page and the home show one of each, each taking its turn.
+    HOME_FACTS.forEach((x, i) => { x.kind = i < 6 ? 'wh' : 'health'; });
+    const factPick = (kind, key) => {   // the next one of this kind on each visit; if storage is off, a random one
+      const pool = HOME_FACTS.filter((x) => x.kind === kind);
+      try { const n = (parseInt(localStorage.getItem(key) || '-1', 10) + 1) % pool.length; localStorage.setItem(key, String(n)); return pool[n]; }
+      catch (e) { console.warn('Fact of the visit: storage off, picking at random', e); return pool[Math.floor(Math.random() * pool.length)]; }
+    };
+    const FACT_WH = factPick('wh', 'wellheard-fact'), FACT_HEALTH = factPick('health', 'wellheard-hfact');
+    const factHTML = (x, good, short) => {
+      const t = lang === 'fr' ? x.fr : x.en, m = x.more ? (lang === 'fr' ? x.more.fr : x.more.en) : null;
+      return `${good ? `<b class="hf-g">${L2('Good news:', 'Bonne nouvelle :')}</b> ` : ''}<span class="hf-a">${esc(t[0])}</span>${short ? '' : ` <b class="hf-b">${esc(t[1])}</b>`} <span class="hf-s" data-notr>(${esc(x.src)})</span>`
+        + (m ? `<details class="hf-m"><summary>${esc(m[0])}</summary><span>${esc(m[1])}</span></details>` : '');
+    };
+    function homeFact() {   // the home: one WellHeard fact and one piece of good news, under the greeting
       const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero'); if (!land || !hero) return;
       if (!land.classList.contains('lp-back')) return;
       let f = hero.querySelector('#homeFact');
       if (!f) { f = document.createElement('div'); f.id = 'homeFact'; f.className = 'hf-c'; hero.appendChild(f); }
-      const x = HOME_FACTS[homeFactN], t = lang === 'fr' ? x.fr : x.en;
-      const m = x.more ? (lang === 'fr' ? x.more.fr : x.more.en) : null;
-      f.innerHTML = `<span class="hf-a">${esc(t[0])}</span> <b class="hf-b">${esc(t[1])}</b> <span class="hf-s" data-notr>(${esc(x.src)})</span>`
-        + (m ? `<details class="hf-m"><summary>${esc(m[0])}</summary><span>${esc(m[1])}</span></details>` : '');
+      f.innerHTML = `<p class="hf-p">${factHTML(FACT_WH)}</p><p class="hf-p">${factHTML(FACT_HEALTH, true, true)}</p>`;
       if (typeof applyLang === 'function') applyLang(f);
     }
+    function firstFact() {   // the first page for someone new: the WellHeard fact is "Ever left the doctor's…"; the good news goes under it
+      const hook = document.getElementById('landingHook'); if (!hook) return;
+      let f = document.getElementById('firstFact');
+      if (!f) { f = document.createElement('p'); f.id = 'firstFact'; f.className = 'hf-c ff'; hook.after(f); }
+      f.innerHTML = factHTML(FACT_HEALTH, true);
+      const what = document.getElementById('landingWhat'); if (what) what.classList.add('hidden');   // the card below already says what Reid does
+      if (typeof applyLang === 'function') applyLang(f);
+    }
+    { const rcsFF = renderCurrentStep; renderCurrentStep = function () { const r = rcsFF.apply(this, arguments); try { firstFact(); } catch (e) { console.warn('First page fact', e); } return r; }; }
+    try { firstFact(); } catch (e) { console.warn('First page fact', e); }
     { const rcsF = renderCurrentStep; renderCurrentStep = function () { const r = rcsF.apply(this, arguments); try { homeFact(); } catch (e) { console.warn('Fact of the visit', e); } return r; }; }
     try { homeFact(); } catch (e) { console.warn('Fact of the visit', e); }
     { const st = document.createElement('style'); st.textContent = `
+      .hf-p { margin: 0; } .hf-p + .hf-p { margin-top: 4px; } .hf-g { color: #1E2634; font-weight: 800; }
+      .ff { margin-top: 10px; font-size: 14.5px; }
+      #screenLanding.lp-back #firstFact { display: none; }
       .hf-c { margin: 2px 0 0; font-size: 13.5px; line-height: 1.25; color: #425268; font-weight: 600; }
       .hf-b { color: #3B5E42; font-weight: 800; }
       .hf-s { font-size: 13px; font-weight: 600; color: #5B6777; }
@@ -11249,6 +11269,71 @@
       .hf-m summary::-webkit-details-marker { display: none; }
       .hf-m summary::after { content: ' ▾'; } .hf-m[open] summary::after { content: ' ▴'; }
       .hf-m span { display: block; color: #1E2634; font-weight: 600; }`; document.head.appendChild(st); }
+
+
+    // ---------- New first pages (Rama, 1 Dec) ----------
+    // First time:  1 language, a WellHeard fact and good health news · 2 privacy and consent · 3 what matters most to you ·
+    //              4 set-up · 5 about you (age and the rest) · then the appointment.
+    // Returning:   1 the home (language first, the two facts) · 2 what matters most, last answer filled in ·
+    //              3 "Is this still right?" · then the appointment. Record a visit stays one tap from the home.
+    { const cur = steps[currentIndex];
+      steps.splice(steps.findIndex((x) => x.id === 'consent') + 1, 0, ND({ id: 'matters', topic: 'What matters to you', question: 'What matters most to you in your life right now?',
+        helperText: 'Tap any that fit, or say it in your own words. It goes at the top of your pages.',
+        presets: ['Staying independent at home', 'Time with family and friends', 'Getting around on my own', 'Less pain', 'Keeping my mind sharp', 'A hobby I love', 'Something else'],
+        customOptionLabel: 'Something else', multi: true, defaultPlaceholder: 'Tap above, or say what matters most...', customPlaceholder: 'Say or type what matters most to you...' }));
+      PREP_ORDER.splice(PREP_ORDER.indexOf('consent'), 1); PREP_ORDER.unshift('consent', 'matters'); orderPrep();
+      currentIndex = Math.max(0, steps.indexOf(cur));
+      // the saved answers were loaded before this step existed: pick its answer up now
+      // (the app saves once while loading, before this step exists, so it keeps a copy under its own name too)
+      try { const d = JSON.parse(localStorage.getItem('wellheard-matters') || 'null'); const m = SID('matters');
+        if (d && d.a) { m.answer = String(d.a); m.customActive = !!d.c; }
+        // "from your last visit" marks used to be lost on reload, so a returning person was asked everything again
+        if (d && Array.isArray(d.last)) d.last.forEach((id) => { const x = SID(id); if (x && String(x.answer || '').trim()) x.fromLast = true; });
+        if (d && Array.isArray(d.last) && d.last.includes('meds') && medsList.length) SID('meds').fromLast = true; }
+      catch (e) { console.warn('What matters most: saved answer unreadable', e); } }
+    { const sa = saveAll; saveAll = function () { const r = sa.apply(this, arguments);
+        try { const m = SID('matters'); localStorage.setItem('wellheard-matters', JSON.stringify({ a: m.answer || '', c: !!m.customActive,
+          last: steps.filter((x) => x.fromLast).map((x) => x.id) })); } catch (e) { /* private mode or full: carry on without saving */ }
+        return r; }; }
+    { const ra = resetAllFromSettings; resetAllFromSettings = function () { try { localStorage.removeItem('wellheard-matters'); } catch (e) { /* storage blocked */ } return ra.apply(this, arguments); }; }   // erasing erases this too
+    KEEP.push('matters');   // kept from visit to visit, so returning people only confirm it
+    Object.assign(FR, {
+      'What matters to you': 'Ce qui compte pour vous', 'What matters most to you in your life right now?': 'Qu’est-ce qui compte le plus pour vous dans votre vie en ce moment ?',
+      'Tap any that fit, or say it in your own words. It goes at the top of your pages.': 'Touchez ce qui vous correspond, ou dites-le dans vos mots. Ce sera en haut de vos pages.',
+      'Staying independent at home': 'Rester autonome chez moi', 'Time with family and friends': 'Du temps avec la famille et les amis', 'Getting around on my own': 'Me déplacer seul(e)',
+      'Less pain': 'Moins de douleur', 'Keeping my mind sharp': 'Garder l’esprit vif', 'Sleeping well': 'Bien dormir', 'A hobby I love': 'Un loisir que j’aime', 'My work': 'Mon travail',
+      'Tap above, or say what matters most...': 'Touchez ci-dessus, ou dites ce qui compte le plus...', 'Say or type what matters most to you...': 'Dites ou écrivez ce qui compte le plus pour vous...',
+      'From last time. If it’s still right, tap Next. Or change it.': 'De la dernière fois. Si c’est toujours exact, touchez Suivant. Ou changez-le.',
+      'What matters most to me': 'Ce qui compte le plus pour moi', 'What matters most to the patient': 'Ce qui compte le plus pour le patient', 'What matters most to them': 'Ce qui compte le plus pour la personne'
+    });
+    // returning people: their answer from last time is filled in, and the help line says so
+    { const rcsM = renderCurrentStep; renderCurrentStep = function () {
+        const r = rcsM.apply(this, arguments);
+        const st = steps[currentIndex], h = document.getElementById('screenHelperText');
+        if (st && st.id === 'matters' && (st.fromLast || skipSetup) && String(st.answer || '').trim() && h) { h.textContent = 'From last time. If it’s still right, tap Next. Or change it.'; h.classList.remove('hidden'); if (typeof applyLang === 'function') applyLang(h); }
+        return r;
+      }; }
+    // returning people go from the home straight to What matters most, then the "Is this still right?" check: privacy and set-up are already done
+    let skipSetup = false;
+    ['consent', 'setup', 'setupSize', 'helper', 'setupMode', 'setupRead'].forEach((id) => { const was = SKIPS[id]; SKIPS[id] = () => (skipSetup && !!consent) || (was ? was() : false); });
+    { const gnM = goNext; goNext = function () {
+        const st = steps[currentIndex];
+        if (st && st.mode === 'landing' && consent && consent.choice) {
+          const rs = window.__resumeStep, ri = rs ? steps.indexOf(rs) : -1, far = typeof reachedMax === 'number' ? reachedMax : 0;
+          const mid = ri > 0 || (far > 0 && steps[far] && steps[far].phaseIndex === 0 && !['consent', 'setup', 'helperpick', 'matters'].includes(steps[far].mode) && steps[far].id !== 'matters');
+          if (!mid) { skipSetup = true; goTo(steps.findIndex((x) => x.id === 'matters')); return; }
+        }
+        return gnM.apply(this, arguments);
+      }; }
+    // Settings can still open the set-up screens on purpose
+    { const gtM = goTo; goTo = function (i) { const t = steps[i]; if (t && ['setup', 'setupSize', 'helper', 'setupMode', 'setupRead', 'consent'].includes(t.id)) skipSetup = false; return gtM.apply(this, arguments); }; }
+    // it shapes Reid's questions, and it opens every page (Rama: "Your page starts with what matters to you")
+    { const pic = picture; picture = function () { return Object.assign(pic(), { matters: (SID('matters').answer || '').trim() }); }; }
+    const mattersBlock = (title) => { const m = tidyT(SID('matters').answer || ''); return m ? `<h2>${title}</h2><p>${esc(m)}</p>` : ''; };
+    const putFirst = (h, add) => { const i = h.indexOf('<h2>'); return add && i > 0 ? h.slice(0, i) + add + h.slice(i) : h; };
+    { const dp = doctorPage; doctorPage = function () { return putFirst(dp(), mattersBlock(L2('What matters most to the patient', 'Ce qui compte le plus pour le patient'))); }; }
+    { const pp = patientPage; patientPage = function () { return putFirst(pp(), mattersBlock(L2('What matters most to me', 'Ce qui compte le plus pour moi'))); }; }
+    { const cp = circlePage; circlePage = function () { return putFirst(cp(), mattersBlock(L2('What matters most to them', 'Ce qui compte le plus pour la personne'))); }; }
 
 
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
