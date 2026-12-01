@@ -281,3 +281,32 @@ test('allergyConflict drops questions suggesting an allergen or its drug family'
   assert.equal(allergyConflict('Could amoxicillin help?', ['penicillin']), true);
   assert.equal(allergyConflict('Could I try shellfish-free meals?', ['shellfish']), true);
 });
+
+test('compare: the picture matches what /Reid sends, without name, exact age, height or weight', async () => {
+  const { pictureFrom } = await import('../api/reid4-compare.js');
+  const p = pictureFrom('I get breathless on the stairs', 'Understand what is going on', {
+    ageRange: '50-59',
+    sex: 'male',
+    conditions: ["Parkinson's", 'myotonic dystrophy'],
+    medicines: ['levodopa'],
+    allergies: ['sulfa drugs'],
+  });
+  assert.equal(p.story, 'I get breathless on the stairs');
+  assert.equal(p.goal, 'Understand what is going on');
+  assert.equal(p.about, '50-59 years old · male');
+  assert.equal(p.conditions, "Parkinson's, myotonic dystrophy");
+  assert.deepEqual(p.meds, ['levodopa']);
+  assert.equal(p.allergies, 'sulfa drugs');
+  assert.equal(pictureFrom('x', '', null).about, '');
+});
+
+test('compare: Claude cost from token usage', async () => {
+  const { claudeCost } = await import('../api/reid4-compare.js');
+  const was = process.env.CLAUDE_PRICE_PER_MTOK;
+  process.env.CLAUDE_PRICE_PER_MTOK = '2,10';
+  assert.equal(claudeCost({ input_tokens: 10000, output_tokens: 2000 }), 40000); // US$0.02 + US$0.02
+  assert.equal(claudeCost(undefined), null);
+  process.env.CLAUDE_PRICE_PER_MTOK = '';
+  assert.equal(claudeCost({ input_tokens: 1, output_tokens: 1 }), null);
+  process.env.CLAUDE_PRICE_PER_MTOK = was;
+});

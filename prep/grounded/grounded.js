@@ -14,41 +14,7 @@
   let busy = false;
 
   // The health details WellHeard (/Reid) saved on this device: age range, sex, conditions, medicines, allergies only
-  const NO_PROFILE = 'reid4:no-profile';
-  const profile = window.WHProfile ? window.WHProfile.read() : null;
-  const noProfile = $('no-profile');
-  function showProfile() {
-    const off = noProfile.checked;
-    $('profile-icon').textContent = off ? '–' : '✓';
-    $('profile-state').textContent = off ? 'Not using your saved health details' : 'Using your saved health details';
-    $('profile-what').textContent = off ? 'Only what you type above is used.' : describe(profile);
-  }
-  function describe(p) {
-    const parts = [];
-    if (p.ageRange) parts.push('Age ' + p.ageRange.replace('-', '–'));
-    if (p.sex) parts.push(p.sex);
-    if (p.conditions.length) parts.push(p.conditions.join(', '));
-    if (p.medicines.length) parts.push('takes ' + p.medicines.join(', '));
-    if (p.allergies.length) parts.push('allergic to ' + p.allergies.join(', '));
-    return parts.join(' · ');
-  }
-  if (profile) {
-    try {
-      noProfile.checked = localStorage.getItem(NO_PROFILE) === '1';
-    } catch (e) {
-      console.warn('Details choice not restored', e);
-    }
-    noProfile.addEventListener('change', () => {
-      try {
-        localStorage.setItem(NO_PROFILE, noProfile.checked ? '1' : '0');
-      } catch (e) {
-        console.warn('Details choice not saved', e);
-      }
-      showProfile();
-    });
-    showProfile();
-    $('profile').hidden = false;
-  }
+  const profileToSend = window.WHProfile ? window.WHProfile.bindBox(document) : () => null;
 
   // Keep what they typed if they walk away and come back
   try {
@@ -172,7 +138,7 @@
       const r = await fetch('/api/reid4', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(profile && !noProfile.checked ? { worry: text, profile } : { worry: text }),
+        body: JSON.stringify(profileToSend() ? { worry: text, profile: profileToSend() } : { worry: text }),
       });
       const d = await r.json().catch(() => ({}));
       status.textContent = '';

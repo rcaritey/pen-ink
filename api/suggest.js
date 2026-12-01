@@ -46,7 +46,7 @@ const LIMITS = {
   detail: 600,
 };
 
-const SYSTEM = `You help patients and their families prepare for medical appointments in Ontario, Canada.
+export const SYSTEM = `You help patients and their families prepare for medical appointments in Ontario, Canada.
 You receive a de-identified picture of the patient: their health background, medications, what the appointment is for, what they said in their own words, what they plan to tell the doctor, and the questions they already have.
 
 Your job: suggest follow-up questions the patient or family may not think to ask, but would recognise as important once they see them.
@@ -166,7 +166,7 @@ function cleanList(value, max = LIMITS.list) {
  * @param {Picture} p
  * @returns {string}
  */
-function buildPrompt(p) {
+export function buildPrompt(p) {
   /** @type {string[]} */
   const lines = [];
   /**
@@ -220,7 +220,7 @@ function buildPrompt(p) {
  * @property {string} urgentWhy
  */
 /** @typedef {{ q: string, why: string, label: string }} QuestionItem */
-const QUESTION_SCHEMA = {
+export const QUESTION_SCHEMA = {
   type: 'object',
   properties: {
     questions: {
@@ -261,7 +261,7 @@ const QUESTION_SCHEMA = {
  * @param {QuestionItem[]} list
  * @returns {{ q: string, why: string, label: string }[]}
  */
-const tidy = (list) =>
+export const tidy = (list) =>
   (Array.isArray(list) ? list : [])
     .map((x) => ({ q: clean(x && x.q, 300), why: clean(x && x.why, 200), label: clean(x && x.label, 60) }))
     .filter((x) => x.q)
@@ -704,15 +704,17 @@ const TRANSLATE_SCHEMA = {
   additionalProperties: false,
 };
 
+/** @typedef {{ input_tokens?: number, output_tokens?: number, cache_creation_input_tokens?: number, cache_read_input_tokens?: number }} ClaudeUsage */
 /**
  * @param {string} system
  * @param {string} user
  * @param {Record<string, unknown>} schema  the JSON schema the reply must match
  * @param {number} maxTokens
  * @param {string} [model]  defaults to PREP_MODEL
+ * @param {{ usage?: ClaudeUsage, model?: string }} [meta]  if given, filled with the token usage and model (for cost readouts)
  * @returns {Promise<unknown>}  the parsed JSON reply; each caller reads it as the *Reply type of its schema
  */
-async function askClaude(system, user, schema, maxTokens, model) {
+export async function askClaude(system, user, schema, maxTokens, model, meta) {
   const response = await fetch(ANTHROPIC_ENDPOINT, {
     method: 'POST',
     headers: {
@@ -745,8 +747,12 @@ async function askClaude(system, user, schema, maxTokens, model) {
     err.code = 'api';
     throw err;
   }
-  /** @type {{ content?: { type?: string, text?: string }[], stop_reason?: string }} */
+  /** @type {{ content?: { type?: string, text?: string }[], stop_reason?: string, usage?: ClaudeUsage }} */
   const data = await response.json();
+  if (meta) {
+    meta.usage = data.usage;
+    meta.model = model || MODEL;
+  }
   const blocks = data.content || [];
   const text = blocks
     .filter((b) => b.type === 'text')
@@ -771,6 +777,40 @@ async function askClaude(system, user, schema, maxTokens, model) {
     err.code = 'parse';
     throw err;
   }
+}
+
+/**
+ * The language and "this time" notes added after the patient picture for suggestions and the interview.
+ * Shared with /Reid4's comparison test (api/reid4-compare.js) so both send exactly the same prompt.
+ * @param {string} mode  'clarify' for the interview, anything else for suggestions
+ * @param {LangCode} lang  the patient's language
+ * @param {LangCode} docLang  the language of the doctor's pages
+ * @param {unknown} [focus]  'doctor', 'goal' or nothing
+ * @returns {string}
+ */
+export function suggestionNotes(mode, lang, docLang, focus) {
+  const langNote =
+    mode === 'clarify'
+      ? `\n\n## Languages\nThe patient speaks ${LANG_NAME[lang]}. Write every question ("q") in ${LANG_NAME[lang]}. Write every "label" in ${LANG_NAME[docLang]}, because labels go on the doctor's page. Their answers may be in either language.`
+      : `\n\n## Languages\nWrite every question ("q") in ${LANG_NAME[docLang]}, because the patient will ask the doctor in that language. Write every "why" in ${LANG_NAME[lang]}, because the patient reads it.`;
+  // focus=doctor: questions about what this kind of doctor checks, manages and decides
+  const focusNote =
+    mode === 'clarify'
+      ? ''
+      : (focus === 'doctor'
+          ? `\n\n## This time\nEvery question must be specific to the kind of doctor they are seeing (see "Seeing"): what this doctor checks, manages or decides, their tests and treatments, and how that touches the patient's other conditions and medications. Use section F of the guide. If "Seeing" is a family doctor, ask about coordinating care, referrals and follow-up.`
+          : focus === 'goal'
+            ? `\n\n## This time\nWrite 6 or 7 questions that directly help the patient get what they want out of this appointment (see "What they want to get out of this appointment"). Tie each one to their own concern, conditions and medicines. These are the questions they came in wanting answered, so make them the most useful, concrete version of that. Use the exact details they gave: the body part, the activity (a sport, work, walking), when it hurts, how long, what they tried, their conditions and medicines. Cover, as questions to the doctor: what could be causing it and how the doctor will tell; what to do at home and exactly how (stretches, ice, rest, how often); what to avoid or change (activity, shoes, equipment); whether therapy, supports, tests or a specialist would help; how long it should take to improve; and which signs mean they should come back sooner. A possible condition may be named only inside a question for the doctor ("Could this be…?"); never state or guess what it is.
+
+Include these when they fit, so the doctor can confirm or correct what people often read online:
+1. "Could this be [one common possibility], or could it be something else?"
+2. Two plan-check questions naming the most common self-care steps for that possibility, specific enough to act on once the doctor agrees, including how often or how long when that is the usual advice. Split them: one for the daily routine (stretches and strengthening, for example: "Would a towel stretch before my first steps, 3 times for 30 seconds, and a wall calf stretch every day help, or is there a better routine for me?"), and one for care around the activity and what to wear (for example: "After pickleball, would rolling my foot on a frozen water bottle for 10 to 15 minutes, and court shoes with a firm heel or arch-support insoles, help?"). Each may run to 40 words.
+3. "What else could help if that doesn't work, such as physio, supports or a referral?"
+Always phrase them so the doctor decides: never tell the patient to start anything. Self-care steps must be common and low-risk (stretches, ice or heat, rest, footwear, supports, activity changes): never name a medicine, dose, supplement or procedure as a step. Leave these out if anything sounds urgent (section G), or if their conditions or medicines could make self-care risky (for example a blood thinner, diabetes with foot problems, or a recent fall).`
+            : `\n\n## This time\nThese are questions they may not have thought of. Do not repeat or reword any question already listed. Look at other angles of their specific concern, conditions and medicines. Before keeping a question, check it against every question already listed: if the doctor would answer both in the same breath, it is a repeat, so drop it (for example "How will you examine my foot?" and "Would an X-ray or ultrasound show what is wrong?" are the same topic: finding the cause).`) +
+        '\n\nNo generic questions that would fit any visit (such as "What are the risks?", "When is my next visit?" or "Who do I call with questions?"): every question must be specific to this patient\'s concern, conditions or medicines.' +
+        '\n\nNever repeat, reword or closely echo anything under "Questions they already have" or "Questions already asked". Each new question must cover a different topic.';
+  return langNote + focusNote;
 }
 
 // ---- Reid as the first listener (alternate version, /Reid2, Rama 27 Nov): every sentence the patient says goes here
@@ -1381,34 +1421,9 @@ export default async function handler(req, res) {
         error: 'Add what the appointment is for, or what they said in their own words, then try again.',
       });
     }
-    const langNote =
-      mode === 'clarify'
-        ? `\n\n## Languages\nThe patient speaks ${LANG_NAME[lang]}. Write every question ("q") in ${LANG_NAME[lang]}. Write every "label" in ${LANG_NAME[docLang]}, because labels go on the doctor's page. Their answers may be in either language.`
-        : `\n\n## Languages\nWrite every question ("q") in ${LANG_NAME[docLang]}, because the patient will ask the doctor in that language. Write every "why" in ${LANG_NAME[lang]}, because the patient reads it.`;
-    // focus=doctor: questions about what this kind of doctor checks, manages and decides
-    const focusNote =
-      mode === 'clarify'
-        ? ''
-        : (body.focus === 'doctor'
-            ? `\n\n## This time\nEvery question must be specific to the kind of doctor they are seeing (see "Seeing"): what this doctor checks, manages or decides, their tests and treatments, and how that touches the patient's other conditions and medications. Use section F of the guide. If "Seeing" is a family doctor, ask about coordinating care, referrals and follow-up.`
-            : body.focus === 'goal'
-              ? `\n\n## This time\nWrite 6 or 7 questions that directly help the patient get what they want out of this appointment (see "What they want to get out of this appointment"). Tie each one to their own concern, conditions and medicines. These are the questions they came in wanting answered, so make them the most useful, concrete version of that. Use the exact details they gave: the body part, the activity (a sport, work, walking), when it hurts, how long, what they tried, their conditions and medicines. Cover, as questions to the doctor: what could be causing it and how the doctor will tell; what to do at home and exactly how (stretches, ice, rest, how often); what to avoid or change (activity, shoes, equipment); whether therapy, supports, tests or a specialist would help; how long it should take to improve; and which signs mean they should come back sooner. A possible condition may be named only inside a question for the doctor ("Could this be…?"); never state or guess what it is.
-
-Include these when they fit, so the doctor can confirm or correct what people often read online:
-1. "Could this be [one common possibility], or could it be something else?"
-2. Two plan-check questions naming the most common self-care steps for that possibility, specific enough to act on once the doctor agrees, including how often or how long when that is the usual advice. Split them: one for the daily routine (stretches and strengthening, for example: "Would a towel stretch before my first steps, 3 times for 30 seconds, and a wall calf stretch every day help, or is there a better routine for me?"), and one for care around the activity and what to wear (for example: "After pickleball, would rolling my foot on a frozen water bottle for 10 to 15 minutes, and court shoes with a firm heel or arch-support insoles, help?"). Each may run to 40 words.
-3. "What else could help if that doesn't work, such as physio, supports or a referral?"
-Always phrase them so the doctor decides: never tell the patient to start anything. Self-care steps must be common and low-risk (stretches, ice or heat, rest, footwear, supports, activity changes): never name a medicine, dose, supplement or procedure as a step. Leave these out if anything sounds urgent (section G), or if their conditions or medicines could make self-care risky (for example a blood thinner, diabetes with foot problems, or a recent fall).`
-              : `\n\n## This time\nThese are questions they may not have thought of. Do not repeat or reword any question already listed. Look at other angles of their specific concern, conditions and medicines. Before keeping a question, check it against every question already listed: if the doctor would answer both in the same breath, it is a repeat, so drop it (for example "How will you examine my foot?" and "Would an X-ray or ultrasound show what is wrong?" are the same topic: finding the cause).`) +
-          '\n\nNo generic questions that would fit any visit (such as "What are the risks?", "When is my next visit?" or "Who do I call with questions?"): every question must be specific to this patient\'s concern, conditions or medicines.' +
-          '\n\nNever repeat, reword or closely echo anything under "Questions they already have" or "Questions already asked". Each new question must cover a different topic.';
+    const notes = suggestionNotes(mode, lang, docLang, body.focus);
     const out = /** @type {QuestionReply} */ (
-      await askClaude(
-        mode === 'clarify' ? CLARIFY : SYSTEM,
-        buildPrompt(p) + langNote + focusNote,
-        QUESTION_SCHEMA,
-        2500,
-      )
+      await askClaude(mode === 'clarify' ? CLARIFY : SYSTEM, buildPrompt(p) + notes, QUESTION_SCHEMA, 2500)
     );
     const questions = tidy(out.questions);
     const urgent = ['now', 'today'].includes(out.urgent) ? out.urgent : 'none',

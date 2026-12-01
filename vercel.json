@@ -12,6 +12,9 @@
     },
     "api/reid4.js": {
       "maxDuration": 90
+    },
+    "api/reid4-compare.js": {
+      "maxDuration": 120
     }
   },
   "routes": [
@@ -73,7 +76,7 @@
     },
     {
       "src": "/[Rr][Ee][Ii][Dd]4/?",
-      "dest": "/prep/grounded/index.html"
+      "dest": "/prep/compare/index.html"
     },
     {
       "src": "/[Tt]alktest/?",

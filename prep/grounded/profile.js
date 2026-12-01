@@ -2,7 +2,7 @@
 // Only these leave the device, and only when the person hasn't switched them off:
 //   age as a 10-year range, sex, health conditions, medicines, allergies.
 // Never the name, exact age, height or weight.
-// Sets window.WHProfile = { read, fromSaved } (plain script, no build step; also loadable in tests).
+// Sets window.WHProfile = { read, fromSaved, readGoal, bindBox } (plain script, no build step; also loadable in tests).
 /**
  * @typedef {{ ageRange: string, sex: string, conditions: string[], medicines: string[], allergies: string[] }} Profile
  * @typedef {{ name?: unknown, amount?: unknown, unit?: unknown }} SavedMed
@@ -99,5 +99,82 @@
     return fromSaved(parse(ABOUT_KEY), parse(STORE_KEY));
   }
 
-  root.WHProfile = { read: read, fromSaved: fromSaved };
+  /** @returns {string} what the person wants out of this visit, as /Reid saved it ('' if nothing) */
+  function readGoal() {
+    var store = /** @type {SavedStore | null} */ (parse(STORE_KEY));
+    var answers = store && store.answers && typeof store.answers === 'object' ? store.answers : {};
+    return list(answers.goal, 10)
+      .filter(function (x) {
+        return !/^something else$/i.test(x);
+      })
+      .join(', ')
+      .slice(0, 500);
+  }
+
+  var NO_PROFILE = 'reid4:no-profile';
+
+  /**
+   * @param {Profile} p
+   * @returns {string}
+   */
+  function describe(p) {
+    var parts = [];
+    if (p.ageRange) parts.push('Age ' + p.ageRange.replace('-', '–'));
+    if (p.sex) parts.push(p.sex);
+    if (p.conditions.length) parts.push(p.conditions.join(', '));
+    if (p.medicines.length) parts.push('takes ' + p.medicines.join(', '));
+    if (p.allergies.length) parts.push('allergic to ' + p.allergies.join(', '));
+    return parts.join(' · ');
+  }
+
+  /**
+   * Show the "Using your saved health details" box (elements #profile, #profile-icon, #profile-state, #profile-what
+   * and the #no-profile checkbox) when there is a saved profile, and remember the checkbox on this device.
+   * @param {Document} doc
+   * @returns {() => Profile | null} gives the profile to send, or null (none saved, or switched off)
+   */
+  function bindBox(doc) {
+    var profile = read();
+    var box = doc.getElementById('profile');
+    var toggle = /** @type {HTMLInputElement | null} */ (doc.getElementById('no-profile'));
+    var icon = doc.getElementById('profile-icon'),
+      state = doc.getElementById('profile-state'),
+      what = doc.getElementById('profile-what');
+    if (!profile || !box || !toggle || !icon || !state || !what) {
+      return function () {
+        return null;
+      };
+    }
+    var p = profile,
+      t = toggle,
+      i = icon,
+      st = state,
+      w = what;
+    function show() {
+      var off = t.checked;
+      i.textContent = off ? '–' : '✓';
+      st.textContent = off ? 'Not using your saved health details' : 'Using your saved health details';
+      w.textContent = off ? 'Only what you type above is used.' : describe(p);
+    }
+    try {
+      t.checked = root.localStorage.getItem(NO_PROFILE) === '1';
+    } catch (e) {
+      console.warn('Details choice not restored', e);
+    }
+    t.addEventListener('change', function () {
+      try {
+        root.localStorage.setItem(NO_PROFILE, t.checked ? '1' : '0');
+      } catch (e) {
+        console.warn('Details choice not saved', e);
+      }
+      show();
+    });
+    show();
+    box.hidden = false;
+    return function () {
+      return t.checked ? null : p;
+    };
+  }
+
+  root.WHProfile = { read: read, fromSaved: fromSaved, readGoal: readGoal, bindBox: bindBox };
 })(/** @type {{ localStorage: Storage, WHProfile?: unknown }} */ (typeof window !== 'undefined' ? window : globalThis));

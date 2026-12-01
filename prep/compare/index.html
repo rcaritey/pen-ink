@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compare question lists — WellHeard test</title>
+<meta name="description" content="Test page: three ways of making WellHeard's questions for the doctor, compared blind.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/prep/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Playfair+Display:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/pilot/pilot.css">
+<style>
+  /* Only what /pilot/pilot.css doesn't already have */
+  .wrap{max-width:78rem}
+  .narrow{max-width:44rem}
+  .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+  .banner{margin:1.25rem 0 0;padding:1rem 1.25rem;border:3px solid var(--wine);border-radius:14px;background:#FBEDEC;color:var(--wine-dark);font-weight:700;font-size:1.25rem}
+  .profile{margin-top:1.5rem;padding:1rem 1.25rem;border:1px solid var(--rule);border-radius:14px;background:var(--card)}
+  .profile-line{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;margin:0}
+  .profile .change{display:inline-flex;align-items:center;min-height:44px;padding:0 .25rem;font-weight:700}
+  .profile .choice{margin-top:.75rem}
+  #status:empty{display:none}
+  .lists{display:grid;grid-template-columns:1fr;gap:1.25rem;margin-top:1rem}
+  @media (min-width:60rem){.lists{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .lists .card{margin-top:0}
+  .lists h3{margin:0}
+  .method{margin:.5rem 0 0;font-weight:700;color:var(--sage)}
+  .meta{margin:.75rem 0 0;font-size:1rem;color:var(--ink-soft)}
+  .urgent{margin:.75rem 0 0;padding:.6rem .9rem;border-left:6px solid var(--wine);background:#FBEDEC;border-radius:0 10px 10px 0;font-weight:700;color:var(--wine-dark)}
+  ol.qs{margin:.75rem 0 0;padding-left:1.6rem}
+  ol.qs li{margin:.9rem 0 0}
+  .q{display:block;font-size:1.15rem;font-weight:700;line-height:1.45}
+  .why{display:block;font-size:1rem;color:var(--ink-soft);margin-top:.2rem}
+  #results h2:focus{outline:none}
+  #results h2:focus-visible{outline:3px solid var(--navy);outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="/">Pen <b>&amp;</b> Ink</a>
+    <span class="muted">WellHeard · test version</span>
+  </header>
+
+  <main>
+    <div class="narrow">
+      <p class="banner"><span aria-hidden="true">⚠</span> Test page. Use made-up details only.</p>
+      <p class="note">These are questions to ask your doctor, not medical advice.</p>
+
+      <h1>Which question list is best?</h1>
+      <p class="lead">Three different ways of making WellHeard’s questions, shown as List A, B and C in a random order. Read them, choose the best, then press “Show which is which”.</p>
+
+      <form id="ask" novalidate>
+        <div class="field" id="f-worry">
+          <label for="worry">What’s worrying you? (required)</label>
+          <span class="hint" id="worry-hint">Write it the way you’d say it. Names and phone numbers are taken out before anything is sent.</span>
+          <textarea id="worry" name="worry" rows="5" maxlength="2000" required aria-describedby="worry-hint worry-err"></textarea>
+          <p class="err" id="worry-err"></p>
+        </div>
+        <div class="field">
+          <label for="goal">What do you want out of this visit? (optional)</label>
+          <span class="hint" id="goal-hint">For example: understand what is going on, a plan for what comes next.</span>
+          <textarea id="goal" name="goal" rows="2" maxlength="500" aria-describedby="goal-hint"></textarea>
+        </div>
+        <div class="profile" id="profile" hidden>
+          <p class="profile-line">
+            <span id="profile-icon" aria-hidden="true">✓</span>
+            <b id="profile-state">Using your saved health details</b>
+            <a href="/Reid" class="change">Change<span class="vh"> your saved health details in WellHeard</span></a>
+          </p>
+          <p class="small muted" id="profile-what"></p>
+          <label class="choice">
+            <input type="checkbox" id="no-profile">
+            Don’t use my details
+          </label>
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit" id="go">Make the three lists</button>
+        </div>
+        <p id="status" class="note" role="status" aria-live="polite"></p>
+        <div id="formerr" class="formerr" role="alert"></div>
+      </form>
+    </div>
+
+    <section id="results" hidden aria-labelledby="h-results">
+      <h2 id="h-results" tabindex="-1">The three lists</h2>
+      <p class="muted" id="summary"></p>
+      <div class="lists" id="lists"></div>
+      <div class="actions">
+        <button class="btn" type="button" id="reveal" aria-pressed="false">Show which is which</button>
+        <button class="btn quiet" type="button" id="again">Try another worry</button>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>These are questions to ask your doctor, not medical advice. If something feels urgent, call 911 or Health811 at 811.</p>
+  </footer>
+</div>
+<script src="/prep/grounded/profile.js"></script>
+<script src="/prep/compare/compare.js"></script>
+</body>
+</html>
