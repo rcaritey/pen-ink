@@ -779,3 +779,17 @@ for code, tr in T4.items():
     for k, v in zip(EN4, tr): d['strings'].setdefault(k, v)
     p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
 print("Reid's welcome line added")
+
+# Record button beside Next on the welcome
+EN5 = ['Record', 'At the doctor’s now']
+T5 = {'es': ['Grabar', 'Ya estoy con el médico'], 'pt': ['Gravar', 'Já estou no médico'], 'it': ['Registra', 'Sono dal medico'], 'pl': ['Nagraj', 'Jestem u lekarza'],
+      'ru': ['Запись', 'Я уже у врача'], 'uk': ['Запис', 'Я вже в лікаря'], 'el': ['Εγγραφή', 'Είμαι στον γιατρό'], 'tl': ['I-record', 'Nasa doktor na ako'],
+      'vi': ['Ghi âm', 'Đang ở chỗ bác sĩ'], 'ko': ['녹음', '지금 진료 중'], 'zh': ['录音', '正在看医生'], 'yue': ['錄音', '而家睇緊醫生'], 'ar': ['تسجيل', 'أنا عند الطبيب الآن'],
+      'fa': ['ضبط', 'الان پیش پزشکم'], 'ur': ['ریکارڈ', 'ابھی ڈاکٹر کے پاس ہوں'], 'hi': ['रिकॉर्ड', 'अभी डॉक्टर के पास'], 'pa': ['ਰਿਕਾਰਡ', 'ਹੁਣ ਡਾਕਟਰ ਕੋਲ'],
+      'gu': ['રેકોર્ડ', 'હમણાં ડૉક્ટર પાસે'], 'ta': ['பதிவு', 'இப்போது மருத்துவரிடம்']}
+for code, tr in T5.items():
+    p = root / f'{code}.json'
+    d = json.loads(p.read_text(encoding='utf-8'))
+    for k, v in zip(EN5, tr): d['strings'].setdefault(k, v)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+print('Record button added')

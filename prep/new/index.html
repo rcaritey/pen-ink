@@ -11398,6 +11398,28 @@
         if (st && st.mode === 'landing' && consent && consent.choice && homeStage === 'welcome') { hush(true); homeStage = 'menu'; renderCurrentStep(); return; }
         return gnH2.apply(this, arguments);
       }; }
+    // one tap to record from the welcome, for someone who opens the app already at the doctor's (Rama, 1 Dec)
+    function footRec() {
+      const nx = document.getElementById('nextNavBtn'), land = document.getElementById('screenLanding'); if (!nx || !land) return;
+      let b = document.getElementById('footRec');
+      if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'footRec'; b.className = 'tactile-btn fr-btn';
+        b.addEventListener('click', () => { ensureCtx(); const r = document.getElementById('landingRec'); if (r) r.click(); else console.warn('Record a visit button not found'); });
+        nx.before(b); }
+      const on = land.classList.contains('hs-welcome') && steps[currentIndex].mode === 'landing';
+      b.hidden = !on; if (!on) return;
+      b.setAttribute('aria-label', L2('At the doctor’s now? Record a visit', 'Chez le médecin ? Enregistrer la visite'));
+      b.innerHTML = `<span class="fr-dot" aria-hidden="true"></span><span class="fr-t"><b>${L2('Record', 'Enregistrer')}</b></span>`;   // the Next button stays the big one
+      if (typeof applyLang === 'function') applyLang(b);
+    }
+    { const rcsR = renderCurrentStep; renderCurrentStep = function () { const r = rcsR.apply(this, arguments); try { footRec(); } catch (e) { console.warn('Record from the welcome', e); } return r; }; }
+    try { footRec(); } catch (e) { console.warn('Record from the welcome', e); }
+    { const st = document.createElement('style'); st.textContent = `
+      .fr-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 56px; padding: 0 14px 0 10px; margin-right: 10px; max-width: 42%; border-radius: 18px; background: #FDECEA; border: 2px solid #B42318; color: #8A1C12; flex: none; text-align: left;
+        box-shadow: 0 1px 2px rgba(140,30,20,.15), 0 8px 18px -10px rgba(140,30,20,.45); }
+      .fr-btn[hidden] { display: none !important; }
+      .fr-dot { width: 26px; height: 26px; border-radius: 999px; background: #C62828; box-shadow: inset 0 0 0 7px #C62828, inset 0 0 0 9px #fff; flex: none; }
+      .fr-t { display: flex; flex-direction: column; line-height: 1.1; } .fr-t b { font-size: 16px; font-weight: 800; } .fr-t small { font-size: 12.5px; font-weight: 700; }`; document.head.appendChild(st); }
+    Object.assign(FR, { 'Record': 'Enregistrer', 'At the doctor’s now': 'Chez le médecin' });
     // Reid reads what is on the screen: the welcome's two facts, or the choices
     { const rfp2 = readFirstPage; readFirstPage = async function () {
         if (!(consent && consent.choice && steps[currentIndex].mode === 'landing' && homeStage === 'welcome')) return rfp2.apply(this, arguments);
