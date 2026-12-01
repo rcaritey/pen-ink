@@ -447,6 +447,36 @@ Rules:
 - Health details, feelings, worries, and stories that wander but are about their health or the visit are NOT strays.
 - If nothing is wrong, return two empty lists. At most 4 of each.`;
 
+const CLEAN = `You are Lilly or Reid, WellHeard's AI helper. You clean a patient's spoken answer before it goes on the page their doctor reads.
+The patient may be older, may speak with a French accent, and may have Parkinson's disease (soft, fast or slurred speech), so voice typing adds filler, false starts and misheard words.
+You receive the question they were answering, some context, and the voice-typed text.
+
+Return:
+1. "clean": the same answer, tidied. Remove filler words ("um", "uh", "like", "you know", "I mean", "so" used as filler), false starts and repeated words. Fix grammar, capitals and punctuation. Correct a misheard word only when the context makes the intended word certain (a medicine heard as ordinary words, a garbled body part). Remove remarks meant for the app, for you, or for someone else in the room ("can you correct it", "next", "clear that", "is this on", "there's an error in the writing").
+   Keep the patient's own words, their order, first person ("I", "my") and their meaning. Never add information, never summarize or shorten their content, never translate, never judge it medically. Never change numbers, doses, dates or medicine names unless clearly misheard.
+   If nothing is left once remarks to the app are removed, "clean" is an empty string.
+2. "unclear": only phrases whose meaning you cannot tell with confidence even with the context (for example "F in the middle" could be "feet", "foot", "front"). For each: "text" copied exactly from "clean" (as short as possible), "ask" one short plain question in the patient's language, and "options": 2 or 3 likely replacements for that phrase, each a complete replacement. At most 2. Usually there are none.
+Write "clean", "ask" and "options" in the language the patient spoke.`;
+
+/** @typedef {{ clean: string, unclear: { text: string, ask: string, options: string[] }[] }} CleanReply  CLEAN_SCHEMA */
+const CLEAN_SCHEMA = {
+  type: 'object',
+  properties: {
+    clean: { type: 'string' },
+    unclear: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { text: { type: 'string' }, ask: { type: 'string' }, options: { type: 'array', items: { type: 'string' } } },
+        required: ['text', 'ask', 'options'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['clean', 'unclear'],
+  additionalProperties: false,
+};
+
 /** @typedef {{ fixes: WordFix[], strays: { text: string, why: string }[] }} ReviewReply  REVIEW_SCHEMA */
 const REVIEW_SCHEMA = {
   type: 'object',
@@ -1026,6 +1056,7 @@ export default async function handler(req, res) {
     'intent',
     'medname',
     'review',
+    'clean',
     'notes',
     'paper',
     'act',
@@ -1348,6 +1379,32 @@ export default async function handler(req, res) {
         time: /^\d{2}:\d{2}$/.test(out.time || '') ? out.time : '',
         dateWhat: clean(out.dateWhat, 160),
       });
+    }
+
+    // ---- Rama, 1 Dec: tidy every spoken answer automatically; ask only about phrases whose meaning is unclear
+    if (mode === 'clean') {
+      const text = clean(body.text, LIMITS.story);
+      if (!text) return res.status(200).json({ ok: true, clean: '', unclear: [] });
+      const ctx = [
+        `Language spoken: ${LANG_NAME[lang]}`,
+        `Question being answered: ${clean(body.question, 400) || 'not given'}`,
+        `Conditions: ${clean(body.conditions, LIMITS.conditions) || 'not given'}`,
+        `Medications: ${cleanList(body.meds).join('; ') || 'not given'}`,
+        '',
+        `Voice-typed answer:\n${text}`,
+      ].join('\n');
+      const out = /** @type {CleanReply} */ (await askClaude(CLEAN, ctx, CLEAN_SCHEMA, 1200));
+      if (!out || typeof out.clean !== 'string') return res.status(502).json({ ok: false, error: UNAVAILABLE });
+      const tidy = clean(out.clean, LIMITS.story);
+      const unclear = (Array.isArray(out.unclear) ? out.unclear : [])
+        .map((u) => ({
+          text: clean(u && u.text, 200),
+          ask: clean(u && u.ask, 200),
+          options: (Array.isArray(u && u.options) ? u.options : []).map((o) => clean(o, 120)).filter(Boolean).slice(0, 3),
+        }))
+        .filter((u) => u.text && u.ask && u.options.length && tidy.includes(u.text))
+        .slice(0, 2);
+      return res.status(200).json({ ok: true, clean: tidy, unclear }); // names put back by the reply wrapper above
     }
 
     if (mode === 'review') {

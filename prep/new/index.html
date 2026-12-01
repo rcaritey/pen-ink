@@ -4146,22 +4146,36 @@
     // someone else in the room). One at a time, by tap or by voice; the patient always decides. Slow or offline: skipped.
     const reviewed = {};
     let reviewQ = null;
+    // Rama, 1 Dec: every spoken answer is tidied automatically on Next — filler, false starts, repeats, grammar, obvious
+    // mishearings and remarks meant for the app go, with no question. Lilly / Reid asks only when a phrase's meaning is
+    // unclear ("F in the middle": feet? foot?), offering likely readings plus "Leave as is". Slow or offline: the answer
+    // stays as it was and the person carries on.
     async function reviewCheck(step) {
       const v = (step.answer || '').trim();
-      if (!v || v.split(/\s+/).length < 4 || reviewed[step.id] === v) return false;
+      if (!v || v.split(/\s+/).length < 3 || reviewed[step.id] === v) return false;
+      if (step.presets && step.presets.some((p) => String(p).toLowerCase() === v.toLowerCase())) { reviewed[step.id] = v; return false; }
       reviewed[step.id] = v;
       let d = null;
       try {
-        const ctl = new AbortController(); setTimeout(() => ctl.abort(), 7000);
+        const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
         const meds = (typeof medsList !== 'undefined' && Array.isArray(medsList)) ? medsList.map((m) => (m && (m.name || m.n)) || '').filter(Boolean) : [];
         const conds = typeof condList === 'function' ? condList().join(', ') : '';
         const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, signal: ctl.signal,
-          body: JSON.stringify({ mode: 'review', lang, question: tr(step.question || ''), text: v, conditions: conds, meds }) });
+          body: JSON.stringify({ mode: 'clean', lang, question: tr(step.question || ''), text: v, conditions: conds, meds }) });
         d = r.ok ? await r.json() : null;
-      } catch (e) { /* slow or offline: carry on */ }
-      if (steps[currentIndex] !== step || !d || !d.ok) return false;
-      const items = (d.fixes || []).map((f) => ({ k: 'fix', from: f.from, to: f.to })).concat((d.strays || []).map((x) => ({ k: 'stray', text: x.text, why: x.why })));
-      if (!items.length) return false;
+      } catch (e) { console.warn('Answer tidy-up skipped (slow or offline)', e); }
+      if (steps[currentIndex] !== step || !d || !d.ok || typeof d.clean !== 'string') return false;
+      const tidy = d.clean.trim();
+      if (tidy && tidy !== v) {
+        step.rawAnswer = v; step.answer = tidy; step.customActive = true; reviewed[step.id] = tidy;
+        const box = document.getElementById('answerInput'); if (box) box.value = tidy;
+        if (typeof saveAll === 'function') saveAll();
+      }
+      const items = (d.unclear || []).filter((u) => tidy.includes(u.text)).map((u) => ({ k: 'unclear', text: u.text, ask: u.ask, options: u.options || [] }));
+      if (!items.length) {
+        if (tidy && tidy !== v) showToast(L2(helperName() + ' tidied the wording.', helperName() + ' a corrigé la formulation.'));
+        return false;   // carry on to the next screen as normal
+      }
       reviewQ = { step, items, i: 0 };
       reviewShow();
       return true;
@@ -4173,24 +4187,26 @@
         reviewQ = null; card.classList.add('hidden'); reviewed[q.step.id] = (q.step.answer || '').trim();
         setCompanionState(isListening ? 'listening' : 'paused'); goNext(); return;
       }
-      const ask = it.k === 'fix'
-        ? L2(`Did you mean “${it.to}” instead of “${it.from}”?`, `Vouliez-vous dire « ${it.to} » au lieu de « ${it.from} » ?`)
-        : L2(`“${it.text}” doesn’t sound like part of your answer${it.why ? ' (' + it.why + ')' : ''}. Take it out?`, `« ${it.text} » ne semble pas faire partie de votre réponse${it.why ? ' (' + it.why + ')' : ''}. L’enlever ?`);
-      const yes = it.k === 'fix' ? L2('Yes, change it', 'Oui, corriger') : L2('Yes, take it out', 'Oui, l’enlever');
-      const no = L2('No, keep it', 'Non, garder');
+      const ask = `${it.ask} (“${it.text}”)`;
       document.getElementById('samClarifyPrompt').textContent = helperName() + ': ' + ask;
       const opts = document.getElementById('samClarifyOptions');
-      opts.innerHTML = [[yes, 1], [no, 0]].map(([t, y]) => `<button type="button" data-rv="${y}" class="tactile-btn w-full min-h-[52px] px-3 rounded-[14px] ${y ? 'bg-[#1E2634] text-white' : 'bg-white text-[#1E2634] border-2 border-[#1E2634]'} font-extrabold text-base flex items-center justify-center text-center">${escapeHtml(t)}</button>`).join('');
-      opts.querySelectorAll('[data-rv]').forEach((b) => b.addEventListener('click', () => reviewPick(b.dataset.rv === '1')));
-      card.classList.remove('hidden'); setCompanionState('asking'); say(ask, true);
+      const btn = (t, v, main) => `<button type="button" data-rv="${escapeHtml(v)}" class="tactile-btn w-full min-h-[52px] px-3 rounded-[14px] ${main ? 'bg-[#1E2634] text-white' : 'bg-white text-[#1E2634] border-2 border-[#1E2634]'} font-bold text-[16px] leading-snug py-2 flex items-center justify-start text-left">${escapeHtml(t)}</button>`;
+      opts.innerHTML = it.options.map((o) => btn(o, o, false)).join('');   // "Keep as is" at the top of the card keeps their words
+      opts.style.display = 'flex'; opts.style.flexDirection = 'column'; opts.style.gap = '8px';
+      opts.querySelectorAll('[data-rv]').forEach((b) => b.addEventListener('click', () => reviewPick(b.dataset.rv)));
+      card.classList.remove('hidden'); setCompanionState('asking'); say(it.ask, true);
     }
-    function reviewPick(yes) {
+    { const st = document.createElement('style'); st.textContent = `
+      #voiceCaptureScreen:has(#samClarifyCard:not(.hidden)) #answerBoxWrapper { flex: 0 0 auto !important; min-height: 0 !important; height: auto !important; }
+      #voiceCaptureScreen:has(#samClarifyCard:not(.hidden)) #answerInput { max-height: 4.2em; min-height: 0; font-size: 17px; overflow-y: auto; }
+      #voiceCaptureScreen:has(#samClarifyCard:not(.hidden)) #quickChipsGrid { display: none !important; }`; document.head.appendChild(st); }
+    { const dC = dismissClarification; dismissClarification = function () { if (reviewQ) { reviewPick('\u0000keep'); return; } return dC.apply(this, arguments); }; window.dismissClarification = dismissClarification; }
+    function reviewPick(choice) {
       const q = reviewQ; if (!q) return; const it = q.items[q.i], st = q.step;
-      if (yes) {
-        let a = st.answer || '';
-        if (it.k === 'fix') a = a.replace(it.from, it.to);
-        else a = a.replace(it.text, ' ').replace(/\s+([,.!?])/g, '$1').replace(/^[\s,.;]+|\s{2,}/g, (m) => (m.trim() ? '' : ' ')).trim();
-        st.answer = a; st.customActive = true;
+      const to = choice === true ? it.options[0] : typeof choice === 'string' && choice !== '\u0000keep' ? choice : null;
+      if (to) {
+        const a = String(st.answer || '').replace(it.text, to);
+        st.answer = a; st.customActive = true; reviewed[st.id] = a;
         const box = document.getElementById('answerInput'); if (box && steps[currentIndex] === st) box.value = a;
         if (typeof saveAll === 'function') saveAll();
       }
@@ -4200,11 +4216,13 @@
         // while Reid's check is up, whatever is said is a reply to it, never more of the answer (Rama, 27 Nov):
         // "Yes, take it out. I was talking to you…" counts as yes; it is not added to the answer
         if (reviewQ) { const low = String(t || '').toLowerCase().replace(/[.!,?]/g, ' ').replace(/\s+/g, ' ').trim();
+          { const it = reviewQ.items[reviewQ.i], hit = it && it.options.find((o) => low.includes(String(o).toLowerCase())); if (hit) { reviewPick(hit); return; } }
+          if (/^(leave it|leave as is|keep|keep it|as is|laisse|garde)\b/.test(low)) { reviewPick('\u0000keep'); return; }
           if (/^(yes|yeah|yep|yup|sure|ok|okay|please|correct|right|change it|take it out|take that out|remove it|delete it|get rid of it|oui|d'accord|enlève|corrige)\b/.test(low)) { reviewPick(true); return; }
           if (/^(no|nope|nah|keep|leave it|don't|do not|non|garde|laisse)\b/.test(low)) { reviewPick(false); return; }
           if (/\b(repeat|say (that|it) again|again|what|pardon|sorry|répète)\b/.test(low)) { const it = reviewQ.items[reviewQ.i]; if (it) say(document.getElementById('samClarifyPrompt').textContent.replace(/^[^:]+:\s*/, ''), true); return; }
           if (/\b(take (it|that) out|remove|delete|wrong|not part|talking to you|responding to you)\b/.test(low)) { reviewPick(true); return; }
-          say(L2('Say yes to take it out, or no to keep it. Or tap a button.', 'Dites oui pour l’enlever, ou non pour le garder. Ou touchez un bouton.'), true); return; }
+          say(L2('Say one of the choices, or “leave it”. Or tap a button.', 'Dites un des choix, ou « laisser ». Ou touchez un bouton.'), true); return; }
         return hR.apply(this, arguments); }; }
 
     // ---------- Reid's quick question for vague answers (Claude), on Next ----------
@@ -4224,6 +4242,7 @@
       if (!d || !d.unclear) return false;
       step.clarifyQuestion = 'Reid: ' + d.ask;
       step.clarifyChoices = d.options.map((o) => ({ label: o, value: o }));
+      { const o = document.getElementById('samClarifyOptions'); o.style.display = o.style.flexDirection = o.style.gap = ''; }
       const card = document.getElementById('samClarifyCard');
       document.getElementById('samClarifyPrompt').textContent = step.clarifyQuestion;
       document.getElementById('samClarifyOptions').innerHTML = step.clarifyChoices.map((c) =>
