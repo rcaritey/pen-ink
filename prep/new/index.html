@@ -11173,6 +11173,54 @@
       #screenLanding.lp-back > div:has(#privacyLink) { gap: 8px !important; }`; document.head.appendChild(st); }
 
 
+    // ---------- Welcome back home: one fact a visit (Rama, 1 Dec): each time the home opens, the next true fact about doctor's
+    // visits, paired with what WellHeard does about it, so people remember why getting ready is worth it. It never changes
+    // while they're reading (no auto-play). Every figure is checked against its paper; the source is shown under it.
+    const HOME_FACTS = [
+      { en: ['We forget 40 to 80% of what the doctor says almost right away.', 'Reid writes it down for you.'],
+        fr: ['On oublie de 40 à 80 % de ce que dit le médecin presque tout de suite.', 'Reid l’écrit pour vous.'],
+        src: 'Kessels, 2003' },
+      { en: ['Almost half of what we do remember from a visit is wrong.', 'Your summary keeps the doctor’s words.'],
+        fr: ['Près de la moitié de ce dont on se souvient après une visite est inexact.', 'Votre résumé garde les mots du médecin.'],
+        src: 'Kessels, 2003' },
+      { en: ['In one study, doctors asked what the patient wanted to discuss in only 1 visit in 3.', 'Your page starts with what matters to you.'],
+        fr: ['Dans une étude, le médecin a demandé au patient de quoi il voulait parler dans environ 1 visite sur 3 seulement.', 'Votre page commence par ce qui compte pour vous.'],
+        src: 'Singh Ospina et al., 2019' },
+      { en: ['Patients who start explaining are often interrupted within about 11 seconds.', 'Your page says it all, in your words.'],
+        fr: ['Les patients qui commencent à expliquer sont souvent interrompus après environ 11 secondes.', 'Votre page dit tout, dans vos mots.'],
+        src: 'Singh Ospina et al., 2019' },
+      { en: ['Across 33 trials, patients who prepared questions asked more of them, and visits took no longer.', 'Reid helps you get them ready.'],
+        fr: ['Dans 33 essais, les patients qui avaient préparé leurs questions en ont posé plus, sans allonger la visite.', 'Reid vous aide à les préparer.'],
+        src: 'Kinnersley et al., 2008' },
+      { en: ['More than a third of adults bring family to their visits, and doctors share more medical information when they do.', 'Send your page to your care circle.'],
+        fr: ['Plus d’un adulte sur trois vient avec un proche, et le médecin donne alors plus d’information médicale.', 'Envoyez votre page à vos aidants.'],
+        src: 'Wolff & Roter, 2011' },
+      { en: ['In the early 1920s, Canadians lived to about 59 (men) and 61 (women). By 2011 it was 79 and 84.', 'Good care works. Make the most of yours.'],
+        fr: ['Au début des années 1920, les Canadiens vivaient jusqu’à environ 59 ans (hommes) et 61 ans (femmes). En 2011, c’était 79 et 84 ans.', 'Les soins font une différence. Profitez pleinement des vôtres.'],
+        src: 'Statistics Canada, 2016' },
+    ];
+    const homeFactN = (() => {   // the next fact on each visit; if storage is off, a random one
+      try { const n = (parseInt(localStorage.getItem('wellheard-fact') || '-1', 10) + 1) % HOME_FACTS.length; localStorage.setItem('wellheard-fact', String(n)); return n; }
+      catch (e) { console.warn('Fact of the visit: storage off, picking at random', e); return Math.floor(Math.random() * HOME_FACTS.length); }
+    })();
+    function homeFact() {   // a quiet line under the greeting, so the home still fits a phone screen without scrolling
+      const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero'); if (!land || !hero) return;
+      if (!land.classList.contains('lp-back')) return;
+      let f = hero.querySelector('#homeFact');
+      if (!f) { f = document.createElement('p'); f.id = 'homeFact'; f.className = 'hf-c'; hero.appendChild(f); }
+      const x = HOME_FACTS[homeFactN], t = lang === 'fr' ? x.fr : x.en;
+      f.innerHTML = `<span class="hf-a">${esc(t[0])}</span> <b class="hf-b">${esc(t[1])}</b> <span class="hf-s" data-notr>(${esc(x.src)})</span>`;
+      if (typeof applyLang === 'function') applyLang(f);
+    }
+    { const rcsF = renderCurrentStep; renderCurrentStep = function () { const r = rcsF.apply(this, arguments); try { homeFact(); } catch (e) { console.warn('Fact of the visit', e); } return r; }; }
+    try { homeFact(); } catch (e) { console.warn('Fact of the visit', e); }
+    { const st = document.createElement('style'); st.textContent = `
+      .hf-c { margin: 2px 0 0; font-size: 13.5px; line-height: 1.25; color: #425268; font-weight: 600; }
+      .hf-b { color: #3B5E42; font-weight: 800; }
+      .hf-s { font-size: 13px; font-weight: 600; color: #5B6777; }
+      #appContainer.tiny .hf-c { font-size: 13px; }`; document.head.appendChild(st); }
+
+
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
     // About 760px (roughly 70 characters a line), left-aligned beside the menu, instead of stretching across a wide screen.
     { const sa2 = sizeApp; sizeApp = function () { const r = sa2.apply(this, arguments); try { sideMenu(); } catch (e) { /* later */ } return r; }; }
