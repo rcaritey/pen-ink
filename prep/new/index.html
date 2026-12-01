@@ -11067,19 +11067,30 @@
         #appContainer.tiny .vf-h { margin-bottom: -4px; }`;
       document.head.appendChild(st);
       const skip = (el) => el.matches('textarea, input, select, #answerInput, #fullDoctorModal .space-y-3') || el.clientHeight < 110 || !el.offsetParent;
+      // Rama, 1 Dec: "More below" showed on computers with nothing below — the scroll height counted empty padding and
+      // spacers. Now it only shows when something people can actually see (text, a button, a picture) sits past the bottom edge.
+      const hiddenBelow = (el) => {
+        const edge = el.getBoundingClientRect().bottom - 8;
+        for (const c of el.querySelectorAll('button, a, input, textarea, select, img, svg, p, h1, h2, h3, li, label, span')) {
+          if (c.closest('.mb-wrap') || !c.offsetParent) continue;
+          const r = c.getBoundingClientRect(); if (r.height < 4 || r.width < 4) continue;
+          if (r.bottom > edge + 16) { const cs = getComputedStyle(c); if (cs.visibility !== 'hidden' && cs.opacity !== '0') return true; }
+        }
+        return false;
+      };
       const tick = () => {
         const roots = [document.getElementById('appContainer'), ...document.querySelectorAll('[role="dialog"]')].filter(Boolean);
         roots.forEach((root) => root.querySelectorAll('*').forEach((el) => {
           if (el.classList.contains('mb-wrap') || el.closest('.mb-wrap')) return;
           const oy = getComputedStyle(el).overflowY; if (oy !== 'auto' && oy !== 'scroll') return;
           let w = el.querySelector(':scope > .mb-wrap');
-          const left = el.scrollHeight - el.scrollTop - el.clientHeight, need = !skip(el) && el.scrollHeight > el.clientHeight + 12 && left > 24;
+          const left = el.scrollHeight - el.scrollTop - el.clientHeight, need = !skip(el) && el.scrollHeight > el.clientHeight + 12 && left > 24 && hiddenBelow(el);
           if (!need) { if (w) w.hidden = true; return; }
           if (!w) {
             w = document.createElement('div'); w.className = 'mb-wrap'; w.setAttribute('aria-hidden', 'false');
             w.innerHTML = `<button type="button" class="tactile-btn mb-btn"></button>`;
             w.firstChild.addEventListener('click', (e) => { e.stopPropagation(); el.scrollBy({ top: el.clientHeight * 0.75, behavior: 'smooth' }); });
-            if (!el.dataset.mb) { el.dataset.mb = 1; el.addEventListener('scroll', () => { const x = el.querySelector(':scope > .mb-wrap'); if (x) x.hidden = el.scrollHeight - el.scrollTop - el.clientHeight <= 24; }, { passive: true }); }
+            if (!el.dataset.mb) { el.dataset.mb = 1; el.addEventListener('scroll', () => { const x = el.querySelector(':scope > .mb-wrap'); if (x) x.hidden = el.scrollHeight - el.scrollTop - el.clientHeight <= 24 || !hiddenBelow(el); }, { passive: true }); }
           }
           if (w.parentNode !== el || el.lastElementChild !== w) el.appendChild(w);   // redrawn screens drop it: put it back, last
           w.firstChild.textContent = L2('↓ More below', '↓ La suite plus bas');
