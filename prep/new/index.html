@@ -11509,12 +11509,27 @@
       const app = document.getElementById('appContainer'), land = document.getElementById('screenLanding');
       const on = !!(app && land && steps[currentIndex] && steps[currentIndex].mode === 'landing' && !land.classList.contains('lp-back') && land.offsetParent !== null);
       if (app) app.classList.toggle('first-welcome', on);
+      // Rama, 1 Dec ("Really?"): the page needs to say whose it is. The WellHeard logo and promise replace the small
+      // "Welcome to WellHeard" line, so the page opens strong: languages, brand, then the two facts.
+      const wel = document.getElementById('landingWelcome'); if (!wel) return;
+      let br = document.getElementById('fwBrand');
+      if (!br) { br = document.createElement('div'); br.id = 'fwBrand'; wel.before(br); }
+      br.innerHTML = '<p class="fw-logo" data-notr><svg width="52" height="52" viewBox="-4 -6 72 72" aria-hidden="true"><path d="M42 12 a18 16 0 1 1 6 30.5 L56 51 L41 44 a18 16 0 0 1 1 -32 Z" fill="#76A07E"/><path d="M26 4 a22 18 0 1 1 -4 35.7 L8 49 L13.5 35 A22 18 0 0 1 26 4 Z" fill="#1B3A5C" stroke="#FAF7F0" stroke-width="3" paint-order="stroke"/><path d="M16.5 22 L23.5 29 L35.5 15.5" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Well<span class="fw-h">Heard</span></span></p>'
+        + '<p class="fw-tag">' + esc(L2('Make every visit count.', 'Tirez le meilleur de chaque visite.')) + '</p>';
+      if (typeof applyLang === 'function') applyLang(br.querySelector('.fw-tag'));
     }
     { const rcsW = renderCurrentStep; renderCurrentStep = function () { const r = rcsW.apply(this, arguments); try { firstWelcome(); } catch (e) { console.warn('First page layout', e); } return r; }; }
     try { firstWelcome(); } catch (e) { console.warn('First page layout', e); }
     { const st = document.createElement('style'); st.textContent = `
       #appContainer.first-welcome > header, #appContainer.first-welcome #reidHello, #appContainer.first-welcome #sideReid { display: none !important; }
-      #appContainer.first-welcome #firstFact .fc { margin-top: 12px; padding: 14px 16px; }`; document.head.appendChild(st); }
+      #appContainer.first-welcome #firstFact .fc { margin-top: 14px; padding: 14px 16px; }
+      #fwBrand { display: none; }
+      #appContainer.first-welcome #fwBrand { display: block; margin: 22px 0 6px; }
+      #appContainer.first-welcome #landingWelcome { display: none !important; }
+      .fw-logo { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 36px; line-height: 1; font-weight: 800; letter-spacing: -.02em; color: #1B3A5C; }
+      .fw-logo .fw-h { color: #3B5E42; }
+      .fw-tag { margin: 8px 0 0; font-size: 20px; line-height: 1.25; font-weight: 700; color: #425268; }
+      #appContainer.tiny .fw-logo { font-size: 30px; } #appContainer.tiny .fw-logo svg { width: 44px; height: 44px; } #appContainer.tiny .fw-tag { font-size: 17px; }`; document.head.appendChild(st); }
 
 
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
