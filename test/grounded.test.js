@@ -215,3 +215,69 @@ test('isCauseCheck needs a cause, a check, and room for a physical cause', async
   // a cause without a check
   assert.equal(isCauseCheck('Could my medicine be the cause?'), false);
 });
+
+test('profile.js shares only the allowed details from /Reid’s saved data', async () => {
+  await import('../prep/grounded/profile.js');
+  const { fromSaved } = /** @type {{ WHProfile: { fromSaved: (a: unknown, s: unknown) => unknown } }} */ (
+    /** @type {unknown} */ (globalThis)
+  ).WHProfile;
+  const about = { age: '57', sex: 'male', sexOther: '', ft: '5', inch: '10', lb: '180', kg: '', cm: '' };
+  const store = {
+    answers: {
+      name: 'Pierre Tremblay',
+      conditions: "Parkinson's, myotonic dystrophy, Another condition",
+      allergies: 'Sulfa drugs',
+      meds: '',
+    },
+    medsList: [{ name: 'levodopa/carbidopa', amount: '100', unit: 'mg' }],
+  };
+  const p = fromSaved(about, store);
+  assert.deepEqual(p, {
+    ageRange: '50-59',
+    sex: 'male',
+    conditions: ["Parkinson's", 'myotonic dystrophy'],
+    medicines: ['levodopa/carbidopa 100 mg'],
+    allergies: ['Sulfa drugs'],
+  });
+  const sent = JSON.stringify(p);
+  for (const never of ['Pierre', 'Tremblay', '57', '180', 'ft']) assert.ok(!sent.includes(never), never);
+  assert.equal(fromSaved(null, null), null);
+  assert.equal(fromSaved({ sex: 'none' }, { answers: { allergies: 'None known' } }), null);
+  // older saves: medicines as lines
+  assert.deepEqual(
+    /** @type {{ medicines: string[] }} */ (fromSaved({}, { answers: { meds: 'metformin\nramipril' } })).medicines,
+    ['metformin', 'ramipril'],
+  );
+});
+
+test('cleanProfile keeps only a 10-year range, sex and the three lists', async () => {
+  const { cleanProfile } = await import('../api/_grounded.js');
+  assert.deepEqual(
+    cleanProfile({
+      ageRange: '50-59',
+      sex: 'male',
+      conditions: ["Parkinson's"],
+      medicines: ['levodopa'],
+      allergies: ['sulfa'],
+      name: 'X',
+      age: 57,
+      weight: 80,
+    }),
+    { ageRange: '50-59', sex: 'male', conditions: ["Parkinson's"], medicines: ['levodopa'], allergies: ['sulfa'] },
+  );
+  assert.equal(/** @type {{ ageRange: string }} */ (cleanProfile({ ageRange: '57', sex: 'male' })).ageRange, ''); // exact age refused
+  assert.equal(/** @type {{ ageRange: string }} */ (cleanProfile({ ageRange: '55-64', sex: 'male' })).ageRange, ''); // not a decade
+  assert.equal(cleanProfile({ sex: 'robot' }), null);
+  assert.equal(cleanProfile('nope'), null);
+});
+
+test('allergyConflict drops questions suggesting an allergen or its drug family', async () => {
+  const { allergyConflict } = await import('../api/_grounded.js');
+  const sulfa = ['Sulfa drugs'];
+  assert.equal(allergyConflict('Could an antibiotic like Bactrim clear this up?', sulfa), true);
+  assert.equal(allergyConflict('Would sulfamethoxazole help?', sulfa), true);
+  assert.equal(allergyConflict("Since I'm allergic to sulfa drugs, which antibiotic is safe for me?", sulfa), false);
+  assert.equal(allergyConflict('Should my heart rhythm be checked?', sulfa), false);
+  assert.equal(allergyConflict('Could amoxicillin help?', ['penicillin']), true);
+  assert.equal(allergyConflict('Could I try shellfish-free meals?', ['shellfish']), true);
+});

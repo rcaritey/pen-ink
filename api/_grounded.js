@@ -188,10 +188,11 @@ export function isCauseCheck(q) {
  * Keep only questions that cite one of the supplied PubMed IDs (and don't raise a frightening condition the patient didn't).
  * @param {unknown} reply  parsed model reply, expected { questions: [{ q, pmid }] }
  * @param {Set<string>} allowed  the PubMed IDs that were sent to the model
- * @param {string} [worry]  what the patient wrote
+ * @param {string} [worry]  what the patient wrote (plus their saved conditions, which count as raised)
+ * @param {string[]} [allergies]  questions naming one of these (or its drug family) are dropped
  * @returns {{ kept: {q: string, pmid: string}[], dropped: number }}
  */
-export function keepGrounded(reply, allowed, worry = '') {
+export function keepGrounded(reply, allowed, worry = '', allergies = []) {
   const list = listAt(reply, 'questions') || [];
   /** @type {{q: string, pmid: string}[]} */
   const kept = [];
@@ -201,7 +202,15 @@ export function keepGrounded(reply, allowed, worry = '') {
     const q = clean(fieldOf(item, 'q'), 300),
       pmid = pmidOf(fieldOf(item, 'pmid'));
     const key = q.toLowerCase();
-    if (q.length < 8 || !q.endsWith('?') || !pmid || !allowed.has(pmid) || seen.has(key) || scaryUnraised(q, worry)) {
+    if (
+      q.length < 8 ||
+      !q.endsWith('?') ||
+      !pmid ||
+      !allowed.has(pmid) ||
+      seen.has(key) ||
+      scaryUnraised(q, worry) ||
+      allergyConflict(q, allergies)
+    ) {
       dropped++;
       continue;
     }
@@ -413,4 +422,102 @@ export function pickIds(reply, candidates, max) {
     if (id && ok.has(id) && !out.includes(id)) out.push(id);
   }
   return out.slice(0, max);
+}
+
+/** @typedef {{ ageRange: string, sex: string, conditions: string[], medicines: string[], allergies: string[] }} Profile */
+
+/**
+ * @param {unknown} v
+ * @param {number} max
+ * @returns {string[]}
+ */
+function textList(v, max) {
+  return (Array.isArray(v) ? v : [])
+    .map((x) => clean(x, 80))
+    .filter(Boolean)
+    .slice(0, max);
+}
+
+/**
+ * The saved health details sent by the page, checked. Only a 10-year age range, sex, conditions, medicines and
+ * allergies are kept; anything else (a name, an exact age, height, weight) is ignored. Null when nothing is left.
+ * @param {unknown} raw
+ * @returns {Profile | null}
+ */
+export function cleanProfile(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = /** @type {Record<string, unknown>} */ (raw);
+  const m = typeof r.ageRange === 'string' ? r.ageRange.match(/^(\d{1,3})-(\d{1,3})$/) : null;
+  const lo = m ? Number(m[1]) : NaN;
+  const ageRange = m && lo % 10 === 0 && Number(m[2]) === lo + 9 && lo <= 120 ? `${lo}-${lo + 9}` : '';
+  const sex = ['female', 'male', 'another gender'].includes(String(r.sex)) ? String(r.sex) : '';
+  /** @type {Profile} */
+  const p = {
+    ageRange,
+    sex,
+    conditions: textList(r.conditions, 10),
+    medicines: textList(r.medicines, 20),
+    allergies: textList(r.allergies, 10),
+  };
+  return p.ageRange || p.sex || p.conditions.length || p.medicines.length || p.allergies.length ? p : null;
+}
+
+/**
+ * The profile as a few plain lines for the AIs.
+ * @param {Profile} p
+ * @returns {string}
+ */
+export function profileText(p) {
+  return [
+    p.ageRange && `Age: ${p.ageRange}`,
+    p.sex && `Sex: ${p.sex}`,
+    p.conditions.length && `Health conditions: ${p.conditions.join('; ')}`,
+    p.medicines.length && `Medicines: ${p.medicines.join('; ')}`,
+    p.allergies.length && `Allergies (never suggest these): ${p.allergies.join('; ')}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+// Common allergy families: the allergy as people say it -> drug names in that family
+/** @type {Record<string, string[]>} */
+const ALLERGY_FAMILIES = {
+  sulfa: [
+    'sulfa',
+    'sulpha',
+    'sulfonamide',
+    'sulfamethoxazole',
+    'co-trimoxazole',
+    'cotrimoxazole',
+    'bactrim',
+    'septra',
+    'sulfasalazine',
+    'sulfadiazine',
+  ],
+  penicillin: ['penicillin', 'amoxicillin', 'ampicillin', 'cloxacillin', 'piperacillin', 'augmentin', 'amoxiclav'],
+  codeine: ['codeine', 'tylenol 3', 'tylenol #3'],
+  aspirin: ['aspirin', 'asa', 'acetylsalicylic'],
+  nsaid: ['nsaid', 'ibuprofen', 'naproxen', 'advil', 'motrin', 'aleve', 'diclofenac', 'celecoxib'],
+  latex: ['latex'],
+  iodine: ['iodine', 'contrast dye', 'iodinated'],
+};
+
+/**
+ * True when a question names something the person is allergic to (or a drug in that family), unless the question
+ * is itself about the allergy ("Since I'm allergic to sulfa, is this safe?").
+ * @param {string} q
+ * @param {string[]} allergies
+ * @returns {boolean}
+ */
+export function allergyConflict(q, allergies) {
+  const text = q.toLowerCase();
+  if (/\ballerg/.test(text)) return false;
+  return allergies.some((a) => {
+    const said = a.toLowerCase();
+    const family = Object.entries(ALLERGY_FAMILIES).find(
+      ([k, names]) => said.includes(k) || names.some((n) => said.includes(n)),
+    );
+    const names = family ? family[1] : [said.replace(/\s*(drugs?|medicines?|allergy)$/, '').trim()];
+    return names.some((n) => n.length >= 3 && new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(text));
+  });
 }
