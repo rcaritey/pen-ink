@@ -78,7 +78,7 @@ ${CLINICAL_GUIDE}
 Reply with JSON only, no other text, in exactly this shape:
 {"questions":[{"q":"...","why":"..."}]}`;
 
-const CLARIFY = `You help patients and their families prepare for medical appointments in Ontario, Canada.
+export const CLARIFY = `You help patients and their families prepare for medical appointments in Ontario, Canada.
 You receive a de-identified picture of the patient: their health background, medications, what the appointment is for, and what they said in their own words.
 
 Your job: before the appointment, ask the patient questions about the concern they are going in for, so the doctor gets a full description from the start. Follow the guide below:
@@ -183,7 +183,7 @@ export function buildPrompt(p) {
   const add = (label, text) => {
     if (text) lines.push(`## ${label}\n${text}`);
   };
-  add('Seeing', p.seeing);
+  add('Seeing', p.seeing || 'Family doctor (not stated, so assume a family doctor)');
   add('Appointment is for', p.purpose);
   add('What they want to get out of this appointment', p.goal);
   add('Age, height and weight', p.about);

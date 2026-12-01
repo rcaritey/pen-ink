@@ -2,7 +2,7 @@
 // Only these leave the device, and only when the person hasn't switched them off:
 //   age as a 10-year range, sex, health conditions, medicines, allergies.
 // Never the name, exact age, height or weight.
-// Sets window.WHProfile = { read, fromSaved, readGoal, bindBox } (plain script, no build step; also loadable in tests).
+// Sets window.WHProfile = { read, fromSaved, readGoal, readSeeing, bindBox } (plain script, no build step; also loadable in tests).
 /**
  * @typedef {{ ageRange: string, sex: string, conditions: string[], medicines: string[], allergies: string[] }} Profile
  * @typedef {{ name?: unknown, amount?: unknown, unit?: unknown }} SavedMed
@@ -111,6 +111,13 @@
       .slice(0, 500);
   }
 
+  /** @returns {string} who they are seeing ("Who are you seeing?" in /Reid's appointment details), or '' */
+  function readSeeing() {
+    var store = /** @type {SavedStore | null} */ (parse(STORE_KEY));
+    var who = store && store.answers && typeof store.answers.who === 'string' ? store.answers.who.trim() : '';
+    return /^another specialist$/i.test(who) ? '' : who.slice(0, 200);
+  }
+
   var NO_PROFILE = 'reid4:no-profile';
 
   /**
@@ -176,5 +183,5 @@
     };
   }
 
-  root.WHProfile = { read: read, fromSaved: fromSaved, readGoal: readGoal, bindBox: bindBox };
+  root.WHProfile = { read: read, fromSaved: fromSaved, readGoal: readGoal, readSeeing: readSeeing, bindBox: bindBox };
 })(/** @type {{ localStorage: Storage, WHProfile?: unknown }} */ (typeof window !== 'undefined' ? window : globalThis));

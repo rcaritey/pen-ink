@@ -298,6 +298,8 @@ test('compare: the picture matches what /Reid sends, without name, exact age, he
   assert.deepEqual(p.meds, ['levodopa']);
   assert.equal(p.allergies, 'sulfa drugs');
   assert.equal(pictureFrom('x', '', null).about, '');
+  assert.equal(pictureFrom('x', '', null, 'Neurologist').seeing, 'Neurologist');
+  assert.equal(pictureFrom('x', '', null).seeing, '');
 });
 
 test('compare: Claude cost from token usage', async () => {
@@ -309,4 +311,14 @@ test('compare: Claude cost from token usage', async () => {
   process.env.CLAUDE_PRICE_PER_MTOK = '';
   assert.equal(claudeCost({ input_tokens: 1, output_tokens: 1 }), null);
   process.env.CLAUDE_PRICE_PER_MTOK = was;
+});
+
+test('the prompt says "assume a family doctor" when no one is named', async () => {
+  const { buildPrompt } = await import('../api/suggest.js');
+  const { pictureFrom } = await import('../api/reid4-compare.js');
+  assert.match(
+    buildPrompt(pictureFrom('My knee hurts', '', null)),
+    /## Seeing\nFamily doctor \(not stated, so assume a family doctor\)/,
+  );
+  assert.match(buildPrompt(pictureFrom('My knee hurts', '', null, 'Physiotherapist')), /## Seeing\nPhysiotherapist/);
 });

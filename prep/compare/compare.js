@@ -12,6 +12,7 @@
   const form = $('ask'),
     worry = $('worry'),
     goal = $('goal'),
+    seeing = $('seeing'),
     field = $('f-worry'),
     err = $('worry-err');
   const status = $('status'),
@@ -27,14 +28,16 @@
     if (saved && typeof saved === 'object') {
       worry.value = typeof saved.worry === 'string' ? saved.worry : '';
       goal.value = typeof saved.goal === 'string' ? saved.goal : '';
+      seeing.value = typeof saved.seeing === 'string' ? saved.seeing : '';
     }
   } catch (e) {
     console.warn('Draft not restored', e);
   }
   if (!goal.value && window.WHProfile) goal.value = window.WHProfile.readGoal();
+  if (!seeing.value && window.WHProfile) seeing.value = window.WHProfile.readSeeing();
   function saveDraft() {
     try {
-      localStorage.setItem(DRAFT, JSON.stringify({ worry: worry.value, goal: goal.value }));
+      localStorage.setItem(DRAFT, JSON.stringify({ worry: worry.value, goal: goal.value, seeing: seeing.value }));
     } catch (e) {
       console.warn('Draft not saved', e);
     }
@@ -44,6 +47,7 @@
     if (field.classList.contains('bad') && worry.value.trim().length >= 10) showFieldError('');
   });
   goal.addEventListener('input', saveDraft);
+  seeing.addEventListener('input', saveDraft);
 
   function showFieldError(msg) {
     field.classList.toggle('bad', !!msg);
@@ -158,7 +162,7 @@
     showFieldError('');
     busy = true;
     status.textContent = 'Making three lists. This can take up to a minute and a half.';
-    const body = { worry: text, goal: goal.value.trim() };
+    const body = { worry: text, goal: goal.value.trim(), seeing: seeing.value.trim() };
     const profile = profileToSend();
     if (profile) body.profile = profile;
     try {

@@ -1,7 +1,9 @@
 // POST /api/reid4-compare — test page pen-ink.ca/Reid4: three ways of making WellHeard's question list, judged blind.
 //
-//   { worry, goal?, profile?: { ageRange, sex, conditions[], medicines[], allergies[] }, only?: "current" }
-//   (only: "current" makes just WellHeard's current list, for testing changes to its prompt)
+//   { worry, goal?, seeing?, profile?: { ageRange, sex, conditions[], medicines[], allergies[] }, only?: "current", doctorAsks?: true }
+//   seeing      "Who are you seeing?" exactly as /Reid sends it (empty: the prompt assumes a family doctor)
+//   only        "current" makes just WellHeard's current list, for testing changes to its prompt
+//   doctorAsks  also make WellHeard's "what the doctor may ask you" questions (suggest.js clarify mode, first 5)
 //
 //   current     the exact prompt and model api/suggest.js uses today (one Claude call)
 //   multi       the same prompt and inputs sent to the 3 OpenRouter models (REID4_MODELS), then one Claude call
@@ -20,7 +22,7 @@
 import { removePersonalDetails } from './_pii.js';
 import { fromWellHeard, limited } from './_guard.js';
 import { clean, parseJson, cleanProfile } from './_grounded.js';
-import { SYSTEM, buildPrompt, QUESTION_SCHEMA, tidy, askClaude, suggestionNotes } from './suggest.js';
+import { SYSTEM, CLARIFY, buildPrompt, QUESTION_SCHEMA, tidy, askClaude, suggestionNotes } from './suggest.js';
 
 const OPENROUTER = 'https://openrouter.ai/api/v1/chat/completions';
 
@@ -104,13 +106,14 @@ function read(reply) {
 /**
  * One Claude call (PREP_MODEL, the same call suggest.js makes), timed and costed.
  * @param {string} user
+ * @param {string} [system]  SYSTEM for the patient's questions, CLARIFY for "what the doctor may ask you"
  */
-async function claude(user) {
+async function claude(user, system = SYSTEM) {
   const t = Date.now();
   /** @type {{ usage?: import('./suggest.js').ClaudeUsage }} */
   const meta = {};
-  const reply = await askClaude(SYSTEM, user, QUESTION_SCHEMA, 2500, undefined, meta);
-  return { ...read(reply), ms: Date.now() - t, cost: claudeCost(meta.usage) };
+  const reply = await askClaude(system, user, QUESTION_SCHEMA, 2500, undefined, meta);
+  return { ...read(reply), reply, ms: Date.now() - t, cost: claudeCost(meta.usage) };
 }
 
 /**
@@ -163,11 +166,12 @@ const asText = (list) => list.map((x, i) => `${i + 1}. ${x.q}${x.why ? ` (why: $
  * @param {string} worry
  * @param {string} goal
  * @param {Profile | null} profile
+ * @param {string} [seeing]  "Who are you seeing?" as /Reid sends it
  * @returns {import('./suggest.js').Picture}
  */
-export function pictureFrom(worry, goal, profile) {
+export function pictureFrom(worry, goal, profile, seeing = '') {
   return {
-    seeing: '',
+    seeing,
     purpose: '',
     goal,
     about: profile
@@ -209,11 +213,13 @@ export default async function handler(req, res) {
       body = {};
     }
   }
-  const b = /** @type {{ worry?: unknown, goal?: unknown, profile?: unknown, only?: unknown }} */ (
-    body && typeof body === 'object' ? body : {}
-  );
+  const b =
+    /** @type {{ worry?: unknown, goal?: unknown, seeing?: unknown, profile?: unknown, only?: unknown, doctorAsks?: unknown }} */ (
+      body && typeof body === 'object' ? body : {}
+    );
   const worry = clean(b.worry, 2000),
-    goal = clean(b.goal, 500);
+    goal = clean(b.goal, 500),
+    seeing = clean(b.seeing, 200); // suggest.js LIMITS.seeing
   if (worry.length < 10) return res.status(400).json({ ok: false, field: 'worry', error: say.short });
   const currentOnly = b.only === 'current';
 
@@ -226,11 +232,16 @@ export default async function handler(req, res) {
   }
 
   // Names and personal details out first, the profile too. If that step can't run, nothing is sent.
-  const scrubbed = await removePersonalDetails({ worry, goal, profile: cleanProfile(b.profile) }, 'en');
+  const scrubbed = await removePersonalDetails({ worry, goal, seeing, profile: cleanProfile(b.profile) }, 'en');
   if ('blocked' in scrubbed || !scrubbed.body || typeof scrubbed.body.worry !== 'string')
     return res.status(503).json({ ok: false, error: say.blocked });
   const profile = cleanProfile(scrubbed.body.profile);
-  const p = pictureFrom(scrubbed.body.worry, typeof scrubbed.body.goal === 'string' ? scrubbed.body.goal : '', profile);
+  const p = pictureFrom(
+    scrubbed.body.worry,
+    typeof scrubbed.body.goal === 'string' ? scrubbed.body.goal : '',
+    profile,
+    typeof scrubbed.body.seeing === 'string' ? scrubbed.body.seeing : '',
+  );
   // Exactly what suggest.js sends for WellHeard's question list (no focus, English)
   const user = buildPrompt(p) + suggestionNotes('suggest', 'en', 'en', '');
 
@@ -289,7 +300,29 @@ export default async function handler(req, res) {
     );
   })();
 
-  const [cr, mu] = await Promise.allSettled([currentAndReview, multi]);
+  // "What the doctor may ask you": exactly /Reid's clarify call (details and asked empty), first 5 kept as /Reid does
+  const doctorAsks = (async () => {
+    if (b.doctorAsks !== true) return null;
+    const out = await claude(buildPrompt(p) + suggestionNotes('clarify', 'en', 'en', ''), CLARIFY);
+    const items = tidy(
+      /** @type {import('./suggest.js').QuestionItem[]} */ (
+        out.reply &&
+        typeof out.reply === 'object' &&
+        Array.isArray(/** @type {{ questions?: unknown }} */ (out.reply).questions)
+          ? /** @type {{ questions: unknown[] }} */ (out.reply).questions
+          : []
+      ),
+    ).slice(0, 5);
+    return {
+      questions: items.map((x) => ({ q: scrubbed.restore(x.q), label: scrubbed.restore(x.label) })),
+      urgent: out.urgent,
+      ms: out.ms,
+      cost_micro_usd: out.cost,
+    };
+  })();
+
+  const [cr, mu, da] = await Promise.allSettled([currentAndReview, multi, doctorAsks]);
+  if (da.status === 'rejected') console.error('Doctor-may-ask list failed', why(da.reason));
   const lists = {
     current: cr.status === 'fulfilled' ? cr.value.current : null,
     review: cr.status === 'fulfilled' ? cr.value.review : null,
@@ -307,5 +340,11 @@ export default async function handler(req, res) {
     }),
   );
   if (!lists.current && !lists.review && !lists.multi) return res.status(502).json({ ok: false, error: say.failed });
-  return res.status(200).json({ ok: true, usedProfile: !!profile, lists });
+  return res.status(200).json({
+    ok: true,
+    usedProfile: !!profile,
+    seeing: p.seeing || '',
+    lists,
+    doctorAsks: da.status === 'fulfilled' ? da.value : null,
+  });
 }
