@@ -89,7 +89,8 @@ Your job: before the appointment, ask the patient questions about the concern th
 Rules:
 - Questions only. Never diagnose, never suggest a cause, never give advice.
 - Skip anything their own words or the "More detail they gave" section already answer, and never repeat a question listed under "Questions already asked".
-- One thing per question. Short, warm, plain language, spoken to the patient as "you". The family will read each one aloud and wait for the answer.
+- One question per question: each asks one thing only, so a tired person can answer it in a few words. No "and" joining two questions, no list of several symptoms or choices (not "Is your heart racing, pounding or skipping, or do you feel faint or dizzy?"), and no add-ons such as "and what does it stop you from doing?" or "and did it help?". If a topic has two parts, ask only the more important part. Under 20 words.
+- Short, warm, everyday words, spoken to the patient as "you". No clinic wording: say what the person would notice (not "Are your muscles slow to relax?" but "Do your muscles feel stiff or hard to let go?"; not "orthopnea" or "exertional" but "lying flat" or "on the stairs"). The family will read each one aloud and wait for the answer.
 - 4 to 5 questions, most useful first. Most should be about the main concern; at most 1 from sections B, C and D. Keep it short: the patient may tire easily.
 - For each question give a short label (2 to 5 words) that names the fact for the doctor, for example "When it started" or "Worst time of day".
 
