@@ -11203,9 +11203,28 @@
       { en: ['More than a third of adults bring family to their visits, and doctors share more medical information when they do.', 'Send your page to your care circle.'],
         fr: ['Plus d’un adulte sur trois vient avec un proche, et le médecin donne alors plus d’information médicale.', 'Envoyez votre page à vos aidants.'],
         src: 'Wolff & Roter, 2011' },
-      { en: ['In the early 1920s, Canadians lived to about 59 (men) and 61 (women). By 2011 it was 79 and 84.', 'Good care works. Make the most of yours.'],
-        fr: ['Au début des années 1920, les Canadiens vivaient jusqu’à environ 59 ans (hommes) et 61 ans (femmes). En 2011, c’était 79 et 84 ans.', 'Les soins font une différence. Profitez pleinement des vôtres.'],
+      { en: ['In the early 1920s, Canadians lived to about 59 (men) and 61 (women). By 2011 it was 79 and 84.', 'A century of better care adds up.'],
+        fr: ['Au début des années 1920, les Canadiens vivaient jusqu’à environ 59 ans (hommes) et 61 ans (femmes). En 2011, c’était 79 et 84 ans.', 'Un siècle de meilleurs soins, ça compte.'],
         src: 'Statistics Canada, 2016' },
+      // good news (Rama, 1 Dec): progress that's real and checked, each pointing back to the visit
+      { en: ['Five-year cancer survival in Canada rose from about 55% in the early 1990s to about 64% by 2017.', 'Care keeps improving. Bring your questions.'],
+        fr: ['Au Canada, la survie à cinq ans au cancer est passée d’environ 55 % au début des années 1990 à environ 64 % en 2017.', 'Les soins progressent. Apportez vos questions.'],
+        src: 'Statistics Canada, 2021' },
+      { en: ['Death rates from heart disease and stroke in Canada have fallen by more than 80% over seven decades.', 'Good care works. Make the most of yours.'],
+        fr: ['Au Canada, le taux de décès par maladie du cœur et AVC a baissé de plus de 80 % en sept décennies.', 'Les soins font une différence. Profitez pleinement des vôtres.'],
+        src: 'Heart & Stroke Foundation' },
+      { en: ['In 1965, about half of Canadians smoked. By 2020, it was 1 in 10.', 'Big changes happen, one step at a time.'],
+        fr: ['En 1965, environ la moitié des Canadiens fumaient. En 2020, c’était 1 sur 10.', 'Les grands changements se font un pas à la fois.'],
+        src: 'University of Waterloo, Tobacco Use in Canada' },
+      { en: ['Walking about 7,000 steps a day was linked to a 47% lower risk of death than 2,000 steps.', 'Ask your doctor what’s right for you.'],
+        fr: ['Marcher environ 7 000 pas par jour a été associé à un risque de décès 47 % plus bas qu’avec 2 000 pas.', 'Demandez à votre médecin ce qui vous convient.'],
+        src: 'Ding et al., Lancet Public Health, 2025' },
+      { en: ['Across 148 studies, people with strong social ties were 50% more likely to survive.', 'Keep your care circle close. Share your page.'],
+        fr: ['Dans 148 études, les personnes bien entourées avaient 50 % plus de chances de survie.', 'Gardez vos aidants proches. Partagez votre page.'],
+        src: 'Holt-Lunstad et al., PLoS Med, 2010' },
+      { en: ['Nearly half of dementia cases could be prevented or delayed by tackling 14 risk factors.', 'Your doctor can help you check yours.'],
+        fr: ['Près de la moitié des cas de démence pourraient être évités ou retardés en agissant sur 14 facteurs de risque.', 'Votre médecin peut vous aider à vérifier les vôtres.'],
+        src: 'Lancet Commission, 2024' },
     ];
     const homeFactN = (() => {   // the next fact on each visit; if storage is off, a random one
       try { const n = (parseInt(localStorage.getItem('wellheard-fact') || '-1', 10) + 1) % HOME_FACTS.length; localStorage.setItem('wellheard-fact', String(n)); return n; }
@@ -11343,6 +11362,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=88146730"></script>
+<script src="/prep/ai/alt.js?v=43581951"></script>
 </body>
 </html>
