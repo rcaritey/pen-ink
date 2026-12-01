@@ -11161,6 +11161,9 @@
       if (!a) { a = document.createElement('button'); a.type = 'button'; a.id = 'homeLang'; a.className = 'hl-link';
         a.addEventListener('click', () => { ensureCtx(); openModal('helpSettingsModal'); setView = 'lang'; spokenView = null; renderSettings(); applyLang(); });
         priv.after(a); }
+      // language comes first on the home (Rama, 1 Dec): above the greeting, not at the bottom
+      const hb = document.getElementById('landingBack');
+      if (back && hb && a.nextElementSibling !== hb) hb.before(a); else if (!back && a.previousElementSibling !== priv) priv.after(a);
       a.hidden = !back;
       a.innerHTML = `${WHI('globe', 18)}<span data-notr>${esc(langName(lang))}</span><span>· ${L2('Change language ›', 'Changer de langue ›')}</span>`;
     }
@@ -11168,7 +11171,7 @@
     try { homeLangLink(); } catch (e) { /* later */ }
     { const st = document.createElement('style'); st.textContent = `
       #screenLanding.lp-back #landingLang { display: none !important; }
-      #screenLanding.lp-back #homeLang { order: 4; align-self: center; }
+      #screenLanding.lp-back #homeLang { align-self: flex-start; }
       .hl-link { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 6px; background: none; border: 0; color: #3B5E42; font: inherit; font-size: 14px; font-weight: 800; }
       .hl-link span:last-child { text-decoration: underline; text-underline-offset: 2px; }
       .hl-link[hidden] { display: none; }
@@ -11207,9 +11210,9 @@
         fr: ['Au début des années 1920, les Canadiens vivaient jusqu’à environ 59 ans (hommes) et 61 ans (femmes). En 2011, c’était 79 et 84 ans.', 'Un siècle de meilleurs soins, ça compte.'],
         src: 'Statistics Canada, 2016' },
       // good news (Rama, 1 Dec): progress that's real and checked, each pointing back to the visit
-      { en: ['Five-year cancer survival in Canada rose from about 55% in the early 1990s to about 64% by 2017.', 'Care keeps improving. Bring your questions.'],
-        fr: ['Au Canada, la survie à cinq ans au cancer est passée d’environ 55 % au début des années 1990 à environ 64 % en 2017.', 'Les soins progressent. Apportez vos questions.'],
-        src: 'Statistics Canada, 2021' },
+      { en: ['Since 1988, Canada’s cancer death rate has fallen by almost a third.', 'Care keeps improving. Bring your questions.'],
+        fr: ['Depuis 1988, le taux de décès par cancer au Canada a baissé de près d’un tiers.', 'Les soins progressent. Apportez vos questions.'],
+        src: 'Canadian Cancer Society, 2023' },
       { en: ['Death rates from heart disease and stroke in Canada have fallen by more than 80% over seven decades.', 'Good care works. Make the most of yours.'],
         fr: ['Au Canada, le taux de décès par maladie du cœur et AVC a baissé de plus de 80 % en sept décennies.', 'Les soins font une différence. Profitez pleinement des vôtres.'],
         src: 'Heart & Stroke Foundation' },
@@ -11224,7 +11227,9 @@
         src: 'Holt-Lunstad et al., PLoS Med, 2010' },
       { en: ['Nearly half of dementia cases could be prevented or delayed by tackling 14 risk factors.', 'Your doctor can help you check yours.'],
         fr: ['Près de la moitié des cas de démence pourraient être évités ou retardés en agissant sur 14 facteurs de risque.', 'Votre médecin peut vous aider à vérifier les vôtres.'],
-        src: 'Lancet Commission, 2024' },
+        src: 'Lancet Commission, 2024',
+        more: { en: ['What are the 14?', 'Hearing loss, untreated vision loss, high blood pressure, high LDL (“bad”) cholesterol, diabetes, obesity, physical inactivity, smoking, too much alcohol, depression, social isolation, head injury, air pollution, and less education early in life.'],
+                fr: ['Quels sont les 14 ?', 'Perte auditive, perte de vision non traitée, hypertension, cholestérol LDL (« mauvais ») élevé, diabète, obésité, sédentarité, tabagisme, excès d’alcool, dépression, isolement social, traumatisme crânien, pollution de l’air et moins d’éducation dans la jeunesse.'] } },
     ];
     const homeFactN = (() => {   // the next fact on each visit; if storage is off, a random one
       try { const n = (parseInt(localStorage.getItem('wellheard-fact') || '-1', 10) + 1) % HOME_FACTS.length; localStorage.setItem('wellheard-fact', String(n)); return n; }
@@ -11234,9 +11239,11 @@
       const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero'); if (!land || !hero) return;
       if (!land.classList.contains('lp-back')) return;
       let f = hero.querySelector('#homeFact');
-      if (!f) { f = document.createElement('p'); f.id = 'homeFact'; f.className = 'hf-c'; hero.appendChild(f); }
+      if (!f) { f = document.createElement('div'); f.id = 'homeFact'; f.className = 'hf-c'; hero.appendChild(f); }
       const x = HOME_FACTS[homeFactN], t = lang === 'fr' ? x.fr : x.en;
-      f.innerHTML = `<span class="hf-a">${esc(t[0])}</span> <b class="hf-b">${esc(t[1])}</b> <span class="hf-s" data-notr>(${esc(x.src)})</span>`;
+      const m = x.more ? (lang === 'fr' ? x.more.fr : x.more.en) : null;
+      f.innerHTML = `<span class="hf-a">${esc(t[0])}</span> <b class="hf-b">${esc(t[1])}</b> <span class="hf-s" data-notr>(${esc(x.src)})</span>`
+        + (m ? `<details class="hf-m"><summary>${esc(m[0])}</summary><span>${esc(m[1])}</span></details>` : '');
       if (typeof applyLang === 'function') applyLang(f);
     }
     { const rcsF = renderCurrentStep; renderCurrentStep = function () { const r = rcsF.apply(this, arguments); try { homeFact(); } catch (e) { console.warn('Fact of the visit', e); } return r; }; }
@@ -11245,7 +11252,11 @@
       .hf-c { margin: 2px 0 0; font-size: 13.5px; line-height: 1.25; color: #425268; font-weight: 600; }
       .hf-b { color: #3B5E42; font-weight: 800; }
       .hf-s { font-size: 13px; font-weight: 600; color: #5B6777; }
-      #appContainer.tiny .hf-c { font-size: 13px; }`; document.head.appendChild(st); }
+      #appContainer.tiny .hf-c { font-size: 13px; }
+      .hf-m summary { display: inline-flex; align-items: center; min-height: 44px; color: #3B5E42; font-weight: 800; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; list-style: none; }
+      .hf-m summary::-webkit-details-marker { display: none; }
+      .hf-m summary::after { content: ' ▾'; } .hf-m[open] summary::after { content: ' ▴'; }
+      .hf-m span { display: block; color: #1E2634; font-weight: 600; }`; document.head.appendChild(st); }
 
 
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
@@ -11362,6 +11373,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=43581951"></script>
+<script src="/prep/ai/alt.js?v=54669883"></script>
 </body>
 </html>
