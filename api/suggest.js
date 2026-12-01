@@ -64,6 +64,11 @@ Rules:
 - One question per question: no "and" joining two questions, no "such as" lists of three things. Under 20 words. Start with a question word (What, Should, Could, Can, Is, Do, How, When, Why).
 - Read each one aloud as the patient: it must sound natural to say to a doctor, and make sense on its own without the "why".
 - 4 to 6 questions, most important first.
+- Every list covers these, within those 4 to 6 questions (one question may cover two of them):
+  1. The most common everyday cause of this symptom for someone like them, as a question for the doctor (for example overuse or a strain from a sport or new activity, being out of condition, a cold, poor sleep). Not only links to their existing conditions.
+  2. What they want to get out of this appointment (see "What they want to get out of this appointment"): at least one question that directly serves each goal they gave, in their terms (for example "how to repair it" means asking whether physio or specific exercises would help, and how long recovery should take).
+  3. Warning signs: one question about which signs, specific to this concern, mean they should get help sooner (call 911, Health811 or the office). Section G still applies when something sounds urgent.
+- If they have Parkinson's or another condition that affects movement or muscles (for example myotonic dystrophy, multiple sclerosis, a past stroke or neuropathy), think about falls: when the concern could affect strength, balance, dizziness, walking or stairs, include a question about lowering their risk of falling.
 - For each question add a short "why" (under 20 words) the family can read to decide whether to keep it.
 - Use the guide below to spot what a doctor would want covered: the matching condition and symptom modules, medication timing and interactions, and the areas patients often don't raise. Suggest questions that open those topics with the doctor, worded as the patient would ask them. Apply section G if anything sounds urgent.
 
