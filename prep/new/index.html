@@ -5654,6 +5654,18 @@
     window.addEventListener('orientationchange', () => [150, 400, 800, 1500].forEach((t) => setTimeout(sizeApp, t)));   // iOS settles its sizes late after a turn
     if (window.matchMedia) { const mq = matchMedia('(orientation: portrait)'); const re = () => [150, 400, 800, 1500].forEach((t) => setTimeout(sizeApp, t)); if (mq.addEventListener) mq.addEventListener('change', re); }
     sizeApp();
+    // Rama, 1 Dec (Pierre's iPhone): the whole page had slid up under the clock, hiding Help, Visits and Settings behind
+    // Safari's blurred top edge. On a phone the page itself never scrolls (each screen scrolls inside), so if Safari
+    // nudges it, put it straight back. Not while typing: the keyboard may need to move the page.
+    { let pinT = null; const pin = () => {
+        if (window.innerWidth >= 500 || (window.scrollY || 0) === 0) return;
+        if (document.activeElement && document.activeElement.matches && document.activeElement.matches('input, textarea, select, [contenteditable]')) return;
+        window.scrollTo(0, 0);
+      };
+      window.addEventListener('scroll', () => { clearTimeout(pinT); pinT = setTimeout(pin, 80); }, { passive: true });
+      document.addEventListener('focusout', () => setTimeout(pin, 250));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(pin, 200); });
+      window.addEventListener('pageshow', () => setTimeout(pin, 200)); }
 
     // wide layout: Reid's options sit in the left column, always visible
     const side = document.createElement('div'); side.id = 'sideReid'; side.className = 'hidden flex-col gap-[10px] pb-1';
@@ -7142,12 +7154,15 @@
         <p class="text-sm text-[#425268] leading-snug text-center">${L2('Or open pen-ink.ca/Reid there and type these numbers:', 'Ou ouvrez pen-ink.ca/Reid là-bas et entrez ces chiffres :')}</p>
         <p class="font-extrabold text-[#1E2634] text-center" style="font-size:40px;line-height:1.1;letter-spacing:.12em" data-mvnum aria-label="${code.split('').join(' ')}">${spaced}</p>
         <p class="text-sm text-[#425268] text-center" data-mvleft role="timer"></p>
+        <button type="button" data-mvnew class="${mvBtn} bg-white border-2 border-[#3B5E42] text-[#1E4627]">${L2('Make a new code', 'Créer un nouveau code')}</button>
         <p class="text-xs text-[#425268] leading-snug text-center">${L2('Locked with this code on this phone before it leaves. Deleted as soon as the new phone has it, or in 10 minutes.', 'Verrouillé avec ce code sur ce téléphone avant de partir. Effacé dès que le nouveau téléphone l’a, ou dans 10 minutes.')}</p>`;
       clearInterval(mvTimer); const end = Date.now() + 10 * 60000;
       const tick = () => { const el = body.querySelector('[data-mvleft]'); if (!el) { clearInterval(mvTimer); return; } const s = Math.max(0, Math.round((end - Date.now()) / 1000));
-        el.textContent = s ? L2('Code works for ', 'Code valable encore ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : L2('This code has run out. Tap Back and make a new one.', 'Ce code a expiré. Touchez Retour et créez-en un autre.');
+        el.textContent = s ? L2('Code works for ', 'Code valable encore ') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : L2('This code has run out. Tap Make a new code.', 'Ce code a expiré. Touchez Créer un nouveau code.');
         if (!s) clearInterval(mvTimer); };
       tick(); mvTimer = setInterval(tick, 1000);
+      // Rama, 1 Dec: a new code any time (it ran out, or the answers changed since) — it also sends the latest answers
+      { const nb = body.querySelector('[data-mvnew]'); if (nb) nb.addEventListener('click', () => { clearInterval(mvTimer); mvShow(body); }); }
       say(L2('On the new phone, open the camera and point it at the square. Or type the six numbers.', 'Sur le nouveau téléphone, ouvrez l’appareil photo et visez le carré. Ou entrez les six chiffres.'), true);
     }
     function mvEnter(body, pre) {
