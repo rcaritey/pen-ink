@@ -4490,12 +4490,12 @@
       let more = document.getElementById('pvMore');
       if (!more) {
         more = document.createElement('button'); more.type = 'button'; more.id = 'pvMore';
-        more.style.cssText = 'align-self:center;display:none;align-items:center;gap:8px;min-height:52px;padding:0 22px;border-radius:999px;border:0;background:#3B5E42;color:#fff;font:inherit;font-weight:800;font-size:17px;box-shadow:0 6px 18px rgba(0,0,0,.18);margin-top:-64px;margin-bottom:14px;position:relative;z-index:2;cursor:pointer';
+        more.style.cssText = 'align-self:flex-end;display:none;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid #C9D8CA;background:#E9F0E8;color:#2F4B35;font:inherit;font-weight:700;font-size:14px;box-shadow:0 2px 6px rgba(30,38,52,.08);margin-top:-54px;margin-right:10px;margin-bottom:10px;position:relative;z-index:2;cursor:pointer';
         box.parentNode.insertBefore(more, box.nextSibling);
         more.addEventListener('click', () => { box.scrollBy({ top: box.clientHeight * 0.8, behavior: 'smooth' }); });
         box.addEventListener('scroll', () => syncMore());
       }
-      function syncMore() { const m = document.getElementById('pvMore'); if (m) { m.textContent = L2('↓ More below', '↓ La suite plus bas'); m.style.display = box.scrollHeight - box.scrollTop - box.clientHeight > 24 ? 'flex' : 'none'; } }
+      function syncMore() { const m = document.getElementById('pvMore'); if (m) { m.textContent = L2('More below ↓', 'La suite plus bas ↓'); m.style.display = box.scrollHeight - box.scrollTop - box.clientHeight > 24 ? 'flex' : 'none'; } }
       setTimeout(syncMore, 60); setTimeout(syncMore, 400);
     }
     openFullDoctorCard = function () {
@@ -11122,8 +11122,16 @@
       const st = document.createElement('style'); st.textContent = `
         html, body { overscroll-behavior: none; }
         #appContainer *, [role="dialog"] * { overscroll-behavior: contain; }
-        .mb-wrap { position: sticky; bottom: 0; height: 0; width: 100%; grid-column: 1 / -1; flex: 0 0 0; display: flex; justify-content: center; overflow: visible; z-index: 5; pointer-events: none; }
-        .mb-btn { pointer-events: auto; transform: translateY(calc(-100% - 8px)); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 0; background: #3B5E42; color: #fff; font: inherit; font-weight: 800; font-size: 15px; box-shadow: 0 6px 16px rgba(0,0,0,.2); white-space: nowrap; }
+        .mb-wrap { position: sticky; bottom: 0; height: 0; width: 100%; grid-column: 1 / -1; flex: 0 0 0; display: flex; justify-content: flex-end; overflow: visible; z-index: 5; pointer-events: none; }
+        /* Rama, 1 Dec: the big green pill sat in the middle on top of the words. Now the bottom edge fades out (so the cut-off
+           text itself says "there's more") and a small pale-sage tab sits in the bottom-right corner, out of the way. */
+        .mb-wrap::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 56px; pointer-events: none;
+          background: linear-gradient(to bottom, rgba(250,247,240,0), var(--mb-bg, #FAF7F0) 85%); }
+        .mb-btn { position: relative; pointer-events: auto; transform: translateY(calc(-100% - 6px)); margin-right: 6px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid #C9D8CA; background: #E9F0E8; color: #2F4B35; font: inherit; font-weight: 700; font-size: 14px; box-shadow: 0 2px 6px rgba(30,38,52,.08); white-space: nowrap; }
+        .mb-btn .mb-ar { display: inline-block; font-size: 16px; line-height: 1; }
+        .mb-btn.mb-new .mb-ar { animation: mbNudge 1.2s ease-in-out 2; }
+        @keyframes mbNudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+        @media (prefers-reduced-motion: reduce) { .mb-btn.mb-new .mb-ar { animation: none; } }
         .mb-wrap[hidden] { display: none; }
         /* At the visit on a phone with Large text: smaller pictures and Record button, the microphone check beside it, so it all fits */
         #appContainer.tiny .vf-h .vf-pic { width: 38px; height: 38px; } #appContainer.tiny .vf-h .vf-t b { font-size: 11.5px; }
@@ -11164,7 +11172,10 @@
             if (!el.dataset.mb) { el.dataset.mb = 1; el.addEventListener('scroll', () => { const x = el.querySelector(':scope > .mb-wrap'); if (x) x.hidden = el.scrollHeight - el.scrollTop - el.clientHeight <= 24 || !hiddenBelow(el); }, { passive: true }); }
           }
           if (w.parentNode !== el || el.lastElementChild !== w) el.appendChild(w);   // redrawn screens drop it: put it back, last
-          w.firstChild.textContent = L2('↓ More below', '↓ La suite plus bas');
+          const lbl = L2('More below', 'La suite plus bas');
+          if (w.firstChild.dataset.l !== lbl) { w.firstChild.dataset.l = lbl; w.firstChild.innerHTML = `<span>${lbl}</span><span class="mb-ar" aria-hidden="true">↓</span>`; }
+          if (!el.dataset.mbBg) { let a = el, bg = ''; while (a && a !== document.documentElement) { const c = getComputedStyle(a).backgroundColor; if (c && c !== 'transparent' && !/rgba\(0, 0, 0, 0\)/.test(c)) { bg = c; break; } a = a.parentElement; } el.dataset.mbBg = bg || '#FAF7F0'; w.style.setProperty('--mb-bg', el.dataset.mbBg); }
+          if (w.hidden !== false || !w.dataset.shown) { w.dataset.shown = 1; w.firstChild.classList.remove('mb-new'); void w.firstChild.offsetWidth; w.firstChild.classList.add('mb-new'); }
           w.hidden = false;
         }));
       };
