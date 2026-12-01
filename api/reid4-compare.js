@@ -1,6 +1,7 @@
 // POST /api/reid4-compare — test page pen-ink.ca/Reid4: three ways of making WellHeard's question list, judged blind.
 //
-//   { worry, goal?, profile?: { ageRange, sex, conditions[], medicines[], allergies[] } }
+//   { worry, goal?, profile?: { ageRange, sex, conditions[], medicines[], allergies[] }, only?: "current" }
+//   (only: "current" makes just WellHeard's current list, for testing changes to its prompt)
 //
 //   current     the exact prompt and model api/suggest.js uses today (one Claude call)
 //   multi       the same prompt and inputs sent to the 3 OpenRouter models (REID4_MODELS), then one Claude call
@@ -208,12 +209,13 @@ export default async function handler(req, res) {
       body = {};
     }
   }
-  const b = /** @type {{ worry?: unknown, goal?: unknown, profile?: unknown }} */ (
+  const b = /** @type {{ worry?: unknown, goal?: unknown, profile?: unknown, only?: unknown }} */ (
     body && typeof body === 'object' ? body : {}
   );
   const worry = clean(b.worry, 2000),
     goal = clean(b.goal, 500);
   if (worry.length < 10) return res.status(400).json({ ok: false, field: 'worry', error: say.short });
+  const currentOnly = b.only === 'current';
 
   const list = models();
   if (!process.env.ANTHROPIC_API_KEY || !process.env.PREP_MODEL || !process.env.OPENROUTER_API_KEY || list.length < 2) {
@@ -247,6 +249,7 @@ export default async function handler(req, res) {
     const first = await claude(user);
     if (!first.questions.length) throw new Error('current list empty');
     const current = result(first, first.ms, first.cost);
+    if (currentOnly) return { current, review: null };
     let review;
     try {
       const second = await claude(`${user}\n\n${REVIEW}\n\n${asText(first.questions)}`);
@@ -265,6 +268,7 @@ export default async function handler(req, res) {
   })();
 
   const multi = (async () => {
+    if (currentOnly) return null;
     const t = Date.now();
     const got = await Promise.allSettled(list.map((m) => openRouter(m, user)));
     const ok = got.flatMap((g, i) => {
