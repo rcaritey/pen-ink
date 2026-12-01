@@ -58,7 +58,13 @@
   function agreeLine(q) {
     const p = el('p', 'agree');
     let icon, text;
-    if (q.of < 2) {
+    if (q.added === 'fixed') {
+      icon = '★';
+      text = 'Always worth asking. This is a standard question, not from a study.';
+    } else if (q.added === 'ai') {
+      icon = '✓';
+      text = 'Added so you also ask about possible causes. One AI wrote this.';
+    } else if (q.of < 2) {
       icon = '•';
       text = 'Only one AI answered this time, so this couldn’t be checked against the others.';
     } else if (q.flagged) {
@@ -83,10 +89,13 @@
     d.questions.forEach((q) => {
       const li = el('li'),
         card = el('div', 'card' + (q.flagged ? ' flagged' : ''));
+      if (q.cause) card.append(el('p', 'kind', 'Ask about possible causes'));
       card.append(el('p', 'q', q.text), agreeLine(q));
-      const src = el('ul', 'sources');
-      q.sources.forEach((s, i) => src.append(sourceItem(s, q.sources.length > 1 ? 'Source ' + (i + 1) : 'Source')));
-      card.append(src);
+      if (q.sources.length) {
+        const src = el('ul', 'sources');
+        q.sources.forEach((s, i) => src.append(sourceItem(s, q.sources.length > 1 ? 'Source ' + (i + 1) : 'Source')));
+        card.append(src);
+      }
       li.append(card);
       list.append(li);
     });

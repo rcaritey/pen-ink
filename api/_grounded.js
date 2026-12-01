@@ -118,7 +118,32 @@ export function pmidOf(v) {
 
 // Frightening conditions an AI must not bring up unless the patient did (checked here, not left to the prompt)
 const SCARY =
-  /\b(cancer\w*|tumou?rs?|malignan\w*|carcinoma\w*|metasta\w*|leuka?emia|lymphoma|neoplasm\w*|stroke|dementia|fatal|terminal|death|dying)\b/gi;
+  /\b(cancer\w*|tumou?rs?|malignan\w*|carcinoma\w*|metasta\w*|leuka?emia|lymphoma|neoplasm\w*|oncolog\w*|stroke|dementia|fatal|terminal\w*|death|dying)\b/gi;
+
+// Studies that don't fit a general adult patient unless the worry says so: the frightening conditions above,
+// plus palliative and end-of-life care, rare conditions and single cases, children, pregnancy.
+const NOT_GENERAL =
+  /\b(palliative|hospice|end[- ]of[- ]life|rare|orphan|case reports?|pa?ediatric\w*|child(ren|hood)?|infants?|neonat\w*|pregnan\w*)\b/gi;
+
+/**
+ * Words matched by `re` in `text` that the worry never mentions.
+ * @param {string} text
+ * @param {string} worry
+ * @param {RegExp} re  a /g regex
+ * @returns {string[]}
+ */
+function unraised(text, worry, re) {
+  const said = String(worry || '').toLowerCase();
+  return (String(text).match(re) || []).filter(
+    (w) =>
+      !said.includes(
+        w
+          .toLowerCase()
+          .replace(/(ren|hood|s)$/, '')
+          .replace(/[- ]/g, ' '),
+      ),
+  );
+}
 
 /**
  * True when the question names a frightening condition the worry never mentions.
@@ -127,8 +152,36 @@ const SCARY =
  * @returns {boolean}
  */
 export function scaryUnraised(q, worry) {
-  const said = String(worry || '').toLowerCase();
-  return (String(q).match(SCARY) || []).some((w) => !said.includes(w.toLowerCase().replace(/s$/, '')));
+  return unraised(q, worry, SCARY).length > 0;
+}
+
+/**
+ * True when a study's title is about cancer, palliative or end-of-life care, a rare condition, a single case,
+ * children or pregnancy, and the worry doesn't mention that.
+ * @param {string} title
+ * @param {string} worry
+ * @returns {boolean}
+ */
+export function unsuitableStudy(title, worry) {
+  return unraised(title, worry, SCARY).length > 0 || unraised(title, worry, NOT_GENERAL).length > 0;
+}
+
+const CAUSE =
+  /\b(caus\w*|reasons?|why|find out|behind|due to|related to|coming from|because of|rule out|what else|could (this|it|that|my)|might (this|it|my)|is (this|it) (from|my))\b/i;
+const CHECK =
+  /\b(check\w*|test\w*|exam\w*|look(ed)? (at|into)|rule out|scan\w*|investigat\w*|measur\w*|x-?rays?|ecg|ekg|blood ?work)\b/i;
+const MIND = /\b(stress\w*|anxi\w*|panic\w*|nerves|worr\w*|mental\w*|mood)\b/i;
+const BODY =
+  /\b(heart|lungs?|chest|blood|medic\w*|pills?|drugs?|doses?|thyroid|iron|ana?emi\w*|kidneys?|bladder|urine|infections?|stones?|prostate|brain|nerves? damage|sugar|diabet\w*|physical\w*|levodopa|body)\b/i;
+
+/**
+ * True when the question asks the doctor what could be causing this AND whether it should be checked,
+ * and isn't only about stress or anxiety (it must leave room for a physical cause).
+ * @param {string} q
+ * @returns {boolean}
+ */
+export function isCauseCheck(q) {
+  return CAUSE.test(q) && CHECK.test(q) && (!MIND.test(q) || BODY.test(q));
 }
 
 /**
@@ -195,17 +248,21 @@ export function keywordQuery(text, count = 3) {
 }
 
 /**
- * Check the grouping a model returned: every question number exactly once.
+ * Check the grouping a model returned: every question number exactly once. A group never keeps two questions from
+ * the same AI (an AI doesn't ask the same thing twice, so that means the grouping lumped things together): the
+ * first question from each AI stays, and the extra ones become groups of their own.
  * @param {unknown} reply
  * @param {number} total
+ * @param {number[]} [writers]  writers[i] = which AI wrote question i
  * @returns {number[][] | null} null when the grouping is unusable
  */
-export function checkGroups(reply, total) {
+export function checkGroups(reply, total, writers) {
   const groups = listAt(reply, 'groups');
   if (!groups) return null;
   const seen = new Set();
   /** @type {number[][]} */
-  const out = [];
+  const out = [],
+    extra = [];
   for (const g of groups) {
     if (!Array.isArray(g) || !g.length) return null;
     /** @type {number[]} */
@@ -215,9 +272,21 @@ export function checkGroups(reply, total) {
       seen.add(n);
       ids.push(n);
     }
-    out.push(ids);
+    if (writers) {
+      const used = new Set();
+      /** @type {number[]} */
+      const keep = [];
+      for (const i of ids) {
+        if (used.has(writers[i])) extra.push([i]);
+        else {
+          used.add(writers[i]);
+          keep.push(i);
+        }
+      }
+      out.push(keep);
+    } else out.push(ids);
   }
-  return seen.size === total ? out : null;
+  return seen.size === total ? out.concat(extra) : null;
 }
 
 /**

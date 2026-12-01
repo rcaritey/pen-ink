@@ -94,6 +94,9 @@ test('checkGroups needs every question exactly once', () => {
   ); // 1 twice
   assert.equal(checkGroups({ groups: [[0, 5]] }, 3), null); // out of range
   assert.equal(checkGroups(null, 3), null);
+  // two questions from the same AI in one group: the grouping lumped things together
+  assert.deepEqual(checkGroups({ groups: [[0, 1, 2]] }, 3, [0, 0, 1]), [[0, 2], [1]]);
+  assert.deepEqual(checkGroups({ groups: [[0, 2], [1]] }, 3, [0, 0, 1]), [[0, 2], [1]]);
 });
 
 test('mergeGroups counts AIs and flags disagreement', () => {
@@ -180,4 +183,35 @@ test('pickIds keeps only candidate studies, in order, without repeats', () => {
   assert.deepEqual(pickIds({ pmids: ['3', 'PMID: 1', '9', '3', 2] }, ['1', '2', '3'], 5), ['3', '1', '2']);
   assert.deepEqual(pickIds({ pmids: ['1', '2', '3'] }, ['1', '2', '3'], 2), ['1', '2']);
   assert.equal(pickIds({ nope: 1 }, ['1'], 5), null);
+});
+
+test('unsuitableStudy rejects cancer, palliative, rare, case reports and children unless the worry says so', async () => {
+  const { unsuitableStudy } = await import('../api/_grounded.js');
+  const worry = 'I get breathless on the stairs and I am stressed at work';
+  assert.equal(unsuitableStudy('Breathlessness in advanced cancer: a palliative care review', worry), true);
+  assert.equal(unsuitableStudy('Dyspnoea at the end of life', worry), true);
+  assert.equal(unsuitableStudy('A rare cause of exertional dyspnea: case report', worry), true);
+  assert.equal(unsuitableStudy('Asthma in children', worry), true);
+  assert.equal(unsuitableStudy('Exertional dyspnea in primary care: a diagnostic approach', worry), false);
+  assert.equal(unsuitableStudy('Anxiety and breathlessness in adults', worry), false);
+  // the patient raised it: allowed
+  assert.equal(unsuitableStudy('Breathlessness in lung cancer', 'I had lung cancer and now I am breathless'), false);
+  assert.equal(unsuitableStudy('Asthma in children', 'my child is wheezing'), false);
+});
+
+test('isCauseCheck needs a cause, a check, and room for a physical cause', async () => {
+  const { isCauseCheck } = await import('../api/_grounded.js');
+  assert.equal(isCauseCheck('What could be causing this, and should my heart or lungs be checked?'), true);
+  assert.equal(
+    isCauseCheck('Could my new pill be causing this, and should we check my blood pressure standing up?'),
+    true,
+  );
+  assert.equal(isCauseCheck('Should we rule out a problem with my heart?'), true);
+  assert.equal(isCauseCheck('Could you check my heart and lungs to find out why?'), true);
+  // only anxiety: not enough
+  assert.equal(isCauseCheck('Could stress be causing my breathlessness, and should we check my stress levels?'), false);
+  // reassurance or coping only
+  assert.equal(isCauseCheck('What can I do to feel calmer on the stairs?'), false);
+  // a cause without a check
+  assert.equal(isCauseCheck('Could my medicine be the cause?'), false);
 });
