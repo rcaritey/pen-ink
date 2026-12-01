@@ -336,8 +336,11 @@
   </style>
   <meta name="theme-color" content="#FAF7F0">
   <style>
-    @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 400; font-display: swap; src: url(/prep/fonts/atkinson-hyperlegible-latin-400-normal.woff2) format("woff2"); }
-    @font-face { font-family: "Atkinson Hyperlegible"; font-weight: 700; font-display: swap; src: url(/prep/fonts/atkinson-hyperlegible-latin-700-normal.woff2) format("woff2"); }
+    /* Rama, 1 Dec ("improve the font"): Lexend — designed for easier reading, modern, with a plain zero (Atkinson's slashed
+       zero read as technical) and weights 100 to 700. Kept under the old name so every page and printout uses it. */
+    @font-face { font-family: "Atkinson Hyperlegible"; font-style: normal; font-weight: 100 700; font-display: swap; src: url(/prep/fonts/lexend-latin-wght-normal.woff2) format("woff2-variations"), url(/prep/fonts/lexend-latin-wght-normal.woff2) format("woff2"); }
+    /* The range stops at 700 on purpose: Lexend's 800 is heavier than Atkinson's was, so every extra-bold request
+       (Tailwind classes and inline styles alike) renders at 700 — crisp, not chunky */
   </style>
   <style>
     *, *::before, *::after {
@@ -11521,15 +11524,16 @@
         visit: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
         remember: '<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
       const row = (k, t, d) => `<li class="fw-row"><span class="fw-ic fw-${k}" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${IC[k]}</svg></span><span class="fw-tx"><b>${esc(t)}</b><span>${esc(d)}</span></span></li>`;
-      br.innerHTML = '<p class="fw-logo" data-notr><svg width="30" height="30" viewBox="-4 -6 72 72" aria-hidden="true"><path d="M42 12 a18 16 0 1 1 6 30.5 L56 51 L41 44 a18 16 0 0 1 1 -32 Z" fill="#76A07E"/><path d="M26 4 a22 18 0 1 1 -4 35.7 L8 49 L13.5 35 A22 18 0 0 1 26 4 Z" fill="#1B3A5C" stroke="#FAF7F0" stroke-width="3" paint-order="stroke"/><path d="M16.5 22 L23.5 29 L35.5 15.5" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Well<span class="fw-h">Heard</span></span></p>'
+      br.innerHTML = '<div class="fw-top"><p class="fw-logo" data-notr><svg width="30" height="30" viewBox="-4 -6 72 72" aria-hidden="true"><path d="M42 12 a18 16 0 1 1 6 30.5 L56 51 L41 44 a18 16 0 0 1 1 -32 Z" fill="#76A07E"/><path d="M26 4 a22 18 0 1 1 -4 35.7 L8 49 L13.5 35 A22 18 0 0 1 26 4 Z" fill="#1B3A5C" stroke="#FAF7F0" stroke-width="3" paint-order="stroke"/><path d="M16.5 22 L23.5 29 L35.5 15.5" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Well<span class="fw-h">Heard</span></span></p>'
+        + `<img class="fw-av" src="${helperSrc()}" alt="${esc(L2(who + ', your helper', who + ', votre aide'))}" width="64" height="64"></div>`
         + `<div class="fw-hero"><div class="fw-hero-t"><h1 class="fw-h1">${L2('Walk in ready.<br>Walk out knowing.', 'Arrivez prêt.<br>Repartez informé.')}</h1>`
         + `<p class="fw-sub">${esc(L2('Your AI helper for every medical appointment.', 'Votre aide IA pour chaque rendez-vous médical.'))}</p></div>`
-        + `<img class="fw-av" src="${helperSrc()}" alt="${esc(L2(who + ', your helper', who + ', votre aide'))}" width="104" height="104"></div>`
+        + '</div>'
         + `<ol class="fw-steps" aria-label="${esc(L2('What ' + who + ' does', 'Ce que fait ' + who))}">`
         + row('prep', L2('Prepare', 'Préparer'), L2('Your questions on one clear page', 'Vos questions sur une page claire'))
         + row('visit', L2('Visit', 'Visite'), L2('Record what the doctor says', 'Enregistrez ce que dit le médecin'))
         + row('remember', L2('Remember', 'Se souvenir'), L2('A clear summary and next steps', 'Un résumé clair et les prochaines étapes')) + '</ol>'
-        + `<p class="fw-trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${esc(L2('Private · Stays on your phone · No account', 'Privé · Reste sur votre téléphone · Sans compte'))}</p>`;
+        + `<p class="fw-trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>${esc(L2('Private · Stays on your phone', 'Privé · Reste sur votre téléphone'))}</p>`;
       if (typeof applyLang === 'function') [...br.querySelectorAll('.fw-h1, .fw-sub, .fw-steps, .fw-trust')].forEach((e) => applyLang(e));
     }
     { const rcsW = renderCurrentStep; renderCurrentStep = function () { const r = rcsW.apply(this, arguments); try { firstWelcome(); } catch (e) { console.warn('First page layout', e); } return r; }; }
@@ -11544,9 +11548,10 @@
       .fw-logo .fw-h { color: #3B5E42; }
       .fw-hero { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
       .fw-hero-t { flex: 1 1 auto; min-width: 0; }
-      .fw-h1 { margin: 0; font-size: 29px; line-height: 1.08; font-weight: 800; letter-spacing: -.03em; color: #1E2634; }
-      .fw-sub { margin: 8px 0 0; font-size: 16px; line-height: 1.3; color: #425268; font-weight: 500; }
-      .fw-av { flex: none; width: 84px; height: 84px; border-radius: 999px; object-fit: cover; background: #E5EFE7;
+      .fw-h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -.035em; color: #1E2634; }
+      .fw-sub { margin: 8px 0 0; font-size: 15.5px; line-height: 1.3; letter-spacing: -.01em; color: #425268; font-weight: 500; }
+      .fw-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+      .fw-av { flex: none; width: 64px; height: 64px; border-radius: 999px; object-fit: cover; background: #E5EFE7;
         margin-right: 7px; box-shadow: 0 0 0 5px #fff, 0 0 0 6px #DCE7DE, 0 14px 30px -14px rgba(40,80,50,.45); }
       .fw-steps { list-style: none; margin: 16px 0 0; padding: 2px 14px; background: #fff; border: 1px solid #E6DFD0; border-radius: 22px;
         box-shadow: 0 1px 2px rgba(60,50,30,.06), 0 14px 30px -18px rgba(60,50,30,.3); }
@@ -11555,11 +11560,11 @@
       .fw-ic { flex: none; width: 40px; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; }
       .fw-prep { background: #E5EFE7; color: #2F5236; } .fw-visit { background: #FBE7DE; color: #9A3A1F; } .fw-remember { background: #E4E9F2; color: #1E2F4D; }
       .fw-tx { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-      .fw-tx b { font-size: 16px; font-weight: 800; color: #1E2634; } .fw-tx span { font-size: 15px; color: #425268; font-weight: 500; }
-      .fw-trust { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0; font-size: 14px; font-weight: 700; color: #3B5E42; }
-      #appContainer.tiny .fw-h1 { font-size: 26px; } #appContainer.tiny .fw-av { width: 72px; height: 72px; } #appContainer.tiny .fw-sub { font-size: 15px; }
+      .fw-tx b { font-size: 16px; font-weight: 700; color: #1E2634; } .fw-tx span { font-size: 14.5px; letter-spacing: -.01em; color: #425268; font-weight: 500; }
+      .fw-trust { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 12px 0 0; font-size: 14px; text-align: center; font-weight: 700; color: #3B5E42; }
+      #appContainer.tiny .fw-h1 { font-size: 27px; } #appContainer.tiny .fw-av { width: 56px; height: 56px; } #appContainer.tiny .fw-sub { font-size: 15px; }
       #appContainer.tiny .fw-row { padding: 7px 0; } #appContainer.tiny .fw-hero { margin-top: 10px; } #appContainer.tiny .fw-steps { margin-top: 12px; }
-      .wide .fw-h1 { font-size: 2.6rem; } .wide .fw-av { width: 140px; height: 140px; }`; document.head.appendChild(st); }
+      .wide .fw-h1 { font-size: 2.6rem; } .wide .fw-av { width: 88px; height: 88px; }`; document.head.appendChild(st); }
 
 
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
