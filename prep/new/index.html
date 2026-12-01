@@ -4517,7 +4517,7 @@
     const BOFF = 'tactile-btn flex-1 min-h-[52px] rounded-xl bg-white border border-[#D6CFC0] text-[#1E2634] font-extrabold text-base';
     let setView = 'menu', voiceName = '', spokenView = null, textSize = 1, menuKind = 'help';
     // which menu each page belongs to, so Back always returns to the right one
-    const VIEW_HOME = { helper: 'settings', reid: 'help', say: 'help', steps: 'help', translate: 'help', voice: 'settings', lang: 'settings', textsize: 'settings', answermode: 'settings', pages: 'settings', device: 'settings' };
+    const VIEW_HOME = { helper: 'settings', reid: 'help', say: 'help', steps: 'help', translate: 'help', voice: 'settings', lang: 'settings', textsize: 'settings', answermode: 'settings', pages: 'settings', device: 'settings', fullscreen: 'settings' };
     function openPanel(kind) { menuKind = kind; openModal('helpSettingsModal'); }
     function applyTextSize() { const h = document.documentElement; h.classList.remove('ts-1', 'ts-2'); if (textSize) h.classList.add('ts-' + textSize); if (typeof sizeApp === 'function') sizeApp(); }
     const ICONS = {
@@ -4529,6 +4529,7 @@
       pages: '<polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
       privacy: '<rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
       device: '<rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>',
+      fullscreen: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
       chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
       lang: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
       textsize: '<polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/>',
@@ -4573,13 +4574,14 @@
           ${group(T('Reading', 'Lecture'))}
           ${row('lang', T('Language', 'Langue'), `<span data-notr>${esc(langName(lang))}</span>`)}
           ${row('textsize', T('Text size', 'Taille du texte'), [T('Normal', 'Normal'), T('Large', 'Grand')][textSize ? 1 : 0])}
+          ${(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone ? '' : row('fullscreen', T('Full screen', 'Plein écran'))}
           ${group(T('Reid', 'Reid'))}
           ${row('helper', T('Your helper', 'Votre assistant'), `<span data-notr>${helperName()}</span>`)}
           ${row('voice', T("Reid's voice", 'La voix de Reid'), (readAloud ? T('On', 'Oui') : T('Off', 'Non')) + ' · ' + (slowVoice ? T('Slower', 'Lente') : T('Normal', 'Normale')))}
           ${row('answermode', T('How you answer', 'Comment vous répondez'), inputPreference === 'voice' ? T('Talk + tap', 'Parler + toucher') : T('Tap + type', 'Toucher + écrire'))}
           ${group(T('Your pages and devices', 'Vos pages et vos appareils'))}
           ${row('pages', T('Print or share my pages', 'Imprimer ou partager'))}
-          ${row('device', T('Full screen & other devices', 'Plein écran et autres appareils'))}
+          ${row('device', T('Move to another device', 'Passer à un autre appareil'))}
           ${row('privacy', T('Sharing with Reid’s helpers', 'Partage avec les services de Reid'), consent && consent.choice === 'yes' ? T('On', 'Oui') : T('Off', 'Non'))}
           <button type="button" data-act="erase" class="tactile-btn w-full min-h-[52px] px-4 mt-2 rounded-2xl bg-white border border-[#D6CFC0] text-[#1E2634] font-extrabold text-sm flex items-center justify-center gap-2">${ico('erase')}${T('Erase my answers', 'Effacer mes réponses')}</button></div>`;
       } else if (setView === 'menu') {
@@ -4711,7 +4713,7 @@
           ${card(T('Your choice', 'Votre choix'), `<p class="text-sm font-bold text-[#1E2634]">${consent ? (ok ? T('You agreed on this date:', 'Vous avez accepté à cette date :') + ' <span data-notr>' + said + '</span>' : T('You chose not to share. You type your answers; nothing leaves this device. Date:', 'Vous avez choisi de ne rien envoyer. Vous écrivez vos réponses; rien ne quitte l’appareil. Date :') + ' <span data-notr>' + said + '</span>') : T('You haven’t chosen yet.', 'Vous n’avez pas encore choisi.')}</p>
             <button type="button" data-act="consent-${ok ? 'no' : 'yes'}" class="${B}">${ok ? T('Stop sharing (type only)', 'Arrêter d’envoyer (écrire seulement)') : T('I agree to share as described', 'J’accepte comme décrit')}</button>`,
             T('Reid never diagnoses or gives medical advice. Questions: hello@pen-ink.ca', 'Reid ne pose jamais de diagnostic. Questions : hello@pen-ink.ca'))}</div>`;
-      } else if (setView === 'device') {
+      } else if (setView === 'device' || setView === 'fullscreen') {   // two separate settings since 1 Dec (Rama: "why are those together?")
         const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
         const canFS = !ios && document.documentElement.requestFullscreen;
         const already = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -4719,9 +4721,10 @@
           : ios ? card(T('Full screen on iPhone', 'Plein écran sur iPhone'), `<ol class="text-sm text-[#1E2634] font-bold space-y-1.5 list-decimal pl-5 leading-snug">
               <li>${T('Tap the Share button (a square with an arrow up) at the bottom of Safari. You may need to tap ⋯ first.', 'Touchez Partager (un carré avec une flèche vers le haut) en bas de Safari. Touchez peut-être ⋯ d’abord.')}</li>
               <li>${T('Scroll down and tap Add to Home Screen.', 'Faites défiler et touchez Sur l’écran d’accueil.')}</li>
-              <li>${T('Tap Add. Then open WellHeard from its new icon on your Home Screen.', 'Touchez Ajouter. Puis ouvrez WellHeard avec sa nouvelle icône.')}</li></ol>`, T('It then opens full screen, without Safari’s bars, like an app. The icon keeps its own answers: anything typed in Safari stays in Safari, so start fresh from the icon (or use the backup below).', 'Il s’ouvre alors en plein écran, comme une app. L’icône garde ses propres réponses : ce qui a été écrit dans Safari reste dans Safari. Recommencez depuis l’icône (ou utilisez la sauvegarde ci-dessous).'))
+              <li>${T('Tap Add. Then open WellHeard from its new icon on your Home Screen.', 'Touchez Ajouter. Puis ouvrez WellHeard avec sa nouvelle icône.')}</li></ol>`, T('It then opens full screen, without Safari’s bars, like an app. The icon keeps its own answers: anything typed in Safari stays in Safari, so to keep your answers, use Settings › Move to another device.', 'Il s’ouvre alors en plein écran, comme une app. L’icône garde ses propres réponses : ce qui a été écrit dans Safari reste dans Safari. Pour garder vos réponses, utilisez Réglages › Passer à un autre appareil.'))
           : card(T('Full screen', 'Plein écran'), canFS ? `<button type="button" data-act="fullscreen" class="${B}">${T('Go full screen', 'Passer en plein écran')}</button>` : '', T('On Android you can also tap ⋮ then Add to Home screen, so it always opens full screen.', 'Sur Android, touchez aussi ⋮ puis Ajouter à l’écran d’accueil pour toujours l’ouvrir en plein écran.'));
-        body = head(T('Full screen & other devices', 'Plein écran et autres appareils'), 1) + `<div class="flex flex-col gap-[12px]">${fsCard}
+        if (setView === 'fullscreen') body = head(T('Full screen', 'Plein écran'), 1) + `<div class="flex flex-col gap-[12px]">${fsCard}</div>`;
+        else body = head(T('Move to another device', 'Passer à un autre appareil'), 1) + `<div class="flex flex-col gap-[12px]">
           ${card(T('1. On this phone', '1. Sur ce téléphone'), `<button type="button" data-act="backup" class="${B}">${T('Save a backup file', 'Enregistrer une sauvegarde')}</button>`, T('Send the file to the other device, by email or message.', 'Envoyez le fichier à l’autre appareil, par courriel ou message.'))}
           ${card(T('2. On the other device', '2. Sur l’autre appareil'), `<label class="${B} cursor-pointer">${T('Open the backup file', 'Ouvrir la sauvegarde')}<input type="file" accept=".json,application/json" data-act="open" class="hidden"></label>`, T('Open pen-ink.ca/Reid, then tap this.', 'Ouvrez pen-ink.ca/Reid, puis touchez ceci.'))}</div>`;
       }
