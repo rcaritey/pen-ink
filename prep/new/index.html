@@ -11567,6 +11567,175 @@
       .wide .fw-h1 { font-size: 2.6rem; } .wide .fw-av { width: 88px; height: 88px; }`; document.head.appendChild(st); }
 
 
+    // ---------- Numbers that help (Rama, 1 Dec): a check-in trend, a Ready meter and "since your last visit" ----------
+    // Everything is counted on this device from what the person already entered. Nothing new leaves the phone.
+    // 5. Check-in: four one-tap questions (overall, sleep, getting around, falls), offered in the week before a visit and any
+    //    time from the home. The medical team's page shows the check-ins since the last visit, oldest to newest.
+    // 6. Ready meter: on the home when a visit is booked, what's ready and what's left; tapping a missing part opens it.
+    // 8. Since your last visit: the last visit's next steps and medicine changes, at the top of the patient's and team's pages.
+    const CKEY = 'wellheard-checkins';
+    let checkins = []; try { checkins = JSON.parse(localStorage.getItem(CKEY) || '[]') || []; } catch (e) { console.warn('Check-ins unreadable', e); checkins = []; }
+    const saveCheckins = () => { try { localStorage.setItem(CKEY, JSON.stringify(checkins.slice(0, 60))); } catch (e) { console.error('Check-in not saved', e); showToast(L2('This check-in could not be saved on this device.', 'Ce suivi n’a pas pu être enregistré sur cet appareil.')); } };
+    const dayMs = 864e5, isoOf = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const daysTo = (iso) => Math.round((new Date(iso + 'T00:00') - new Date(isoToday() + 'T00:00')) / dayMs);
+    const upcomingISO = () => { const d = SID('day') && SID('day').dateISO; return d && daysTo(d) >= 0 ? d : ''; };
+    // the last finished visit (already in the past), if any
+    const lastVisit = () => visits.find((v) => v && vWhen(v) <= isoToday() && (v.todo && v.todo.length || v.said || (v.meds && v.meds.length))) || null;
+    const sinceLast = () => { const lv = lastVisit(); const from = lv ? new Date(vWhen(lv) + 'T00:00').getTime() : Date.now() - 90 * dayMs; return checkins.filter((c) => c.at >= from).sort((a, b) => a.at - b.at); };
+    const ckRecent = () => checkins.some((c) => Date.now() - c.at < 14 * dayMs);
+
+    // keep the medicine changes with each finished visit, so the next visit can show them
+    { const vn = visitNow; visitNow = function () { const v = vn.apply(this, arguments); try { v.meds = (medChanges || []).map((m) => ({ change: m.change, name: m.name, dose: m.dose || '', howOften: m.howOften || '' })); } catch (e) { console.warn('Medicine changes not kept', e); } return v; }; }
+
+    const CK_Q = [
+      { k: 'overall', en: 'How have your days been, overall?', fr: 'Comment se sont passées vos journées, en général ?' },
+      { k: 'sleep', en: 'How has your sleep been?', fr: 'Comment avez-vous dormi ?' },
+      { k: 'move', en: 'How has getting around been?', fr: 'Comment ça va pour vous déplacer ?' },
+      { k: 'falls', en: 'Any falls since your last visit?', fr: 'Des chutes depuis votre dernière visite ?', falls: true }];
+    const CK_FACE = { 2: ['Good', 'Bien'], 1: ['Okay', 'Moyen'], 0: ['Hard', 'Difficile'] };
+    const CK_FALL = { 0: ['No falls', 'Aucune chute'], 1: ['1 fall', '1 chute'], 2: ['2 or more', '2 ou plus'] };
+    const ckFaceSvg = (v, sz) => { const col = v === 2 ? '#2F6B3A' : v === 1 ? '#8A5A0B' : '#9A3A1F', m = v === 2 ? 'M8.5 14.5q3.5 3 7 0' : v === 1 ? 'M8.5 15h7' : 'M8.5 16q3.5-3 7 0';
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="9" cy="10" r=".6" fill="${col}"/><circle cx="15" cy="10" r=".6" fill="${col}"/><path d="${m}"/></svg>`; };
+    const ckWord = (q, v) => (q.falls ? CK_FALL : CK_FACE)[v][lang === 'fr' ? 1 : 0];
+
+    let ckBox = null;
+    function openCheckin() {
+      if (ckBox) return;
+      const ans = {}; let i = 0;
+      ckBox = document.createElement('div'); ckBox.id = 'ckBox';
+      ckBox.className = 'fixed inset-0 z-[80] bg-black/40 flex items-end sm:items-center justify-center p-3';
+      ckBox.setAttribute('role', 'dialog'); ckBox.setAttribute('aria-modal', 'true'); ckBox.setAttribute('aria-labelledby', 'ckTitle');
+      const close = () => { if (ckBox) { ckBox.remove(); ckBox = null; } hush(false); renderCurrentStep(); };
+      const draw = () => {
+        const q = CK_Q[i], vals = q.falls ? [0, 1, 2] : [2, 1, 0];
+        ckBox.innerHTML = `<div class="w-full max-w-md bg-[#FAF7F1] rounded-3xl p-5 shadow-xl">
+          <div class="flex items-center justify-between gap-3"><p class="text-[13px] font-bold text-[#3B5E42]">${esc(L2('Quick check-in', 'Petit suivi'))} · ${i + 1} ${esc(L2('of', 'sur'))} ${CK_Q.length}</p>
+            <button type="button" data-ck="close" class="tactile-btn min-h-[44px] px-3 rounded-xl bg-[#F0EBE1] border border-[#D6CFC0] text-[#1E2634] font-bold text-sm">${esc(L2('Close', 'Fermer'))}</button></div>
+          <h2 id="ckTitle" class="text-[1.4rem] leading-tight font-bold text-[#1E2634] mt-3">${esc(L2(q.en, q.fr))}</h2>
+          <p class="text-[15px] text-[#425268] mt-1">${esc(q.falls ? L2('Your answer goes on the page for your medical team.', 'Votre réponse va sur la page pour l’équipe médicale.') : L2('Since your last visit. Tap one.', 'Depuis votre dernière visite. Touchez une réponse.'))}</p>
+          <div class="ck-opts mt-4">${vals.map((v) => `<button type="button" data-ck="${v}" class="tactile-btn ck-o${ans[q.k] === v ? ' on' : ''}" aria-pressed="${ans[q.k] === v}">${q.falls ? `<span class="ck-n" aria-hidden="true">${v === 2 ? '2+' : v}</span>` : ckFaceSvg(v, 40)}<span>${esc(ckWord(q, v))}</span></button>`).join('')}</div>
+          ${i > 0 ? `<button type="button" data-ck="back" class="tactile-btn mt-4 min-h-[48px] px-4 rounded-xl bg-[#F0EBE1] border border-[#D6CFC0] text-[#1E2634] font-bold text-[15px]">‹ ${esc(L2('Back', 'Retour'))}</button>` : ''}
+        </div>`;
+        applyLang(ckBox);
+        const f = ckBox.querySelector('.ck-o'); if (f) f.focus();
+        say(L2(q.en, q.fr));
+      };
+      ckBox.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ck]'); if (!b) { if (e.target === ckBox) close(); return; }
+        const a = b.dataset.ck;
+        if (a === 'close') { close(); return; }
+        if (a === 'back') { i = Math.max(0, i - 1); draw(); return; }
+        ans[CK_Q[i].k] = Number(a);
+        if (i < CK_Q.length - 1) { i++; draw(); return; }
+        checkins.unshift(Object.assign({ at: Date.now() }, ans)); saveCheckins();
+        close(); showToast(L2('Check-in saved. It’s on your medical team’s page.', 'Suivi enregistré. Il est sur la page de votre équipe médicale.'));
+      });
+      ckBox.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+      document.body.appendChild(ckBox); draw();
+    }
+    window.openCheckin = openCheckin;
+
+    // the Ready meter's parts, in the order the app asks for them
+    function readyParts() {
+      const has = (id) => !!String((SID(id) || {}).answer || '').trim();
+      return [
+        { ok: has('who') && !!upcomingISO(), en: 'Visit details', fr: 'Détails de la visite', go: 'who' },
+        { ok: has('concerns'), en: 'Why you’re going', fr: 'Raison de la visite', go: 'concerns' },
+        { ok: medsList.length > 0 || has('meds'), en: 'Medicines', fr: 'Médicaments', go: 'meds' },
+        { ok: chosen().length > 0, en: 'Questions', fr: 'Questions', go: 'ideas' },
+        { ok: ckRecent(), en: 'Check-in', fr: 'Suivi', ck: true }];
+    }
+    function homePulse() {
+      const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero');
+      let p = document.getElementById('homePulse');
+      if (!land || !hero || !land.classList.contains('lp-back')) { if (p) p.remove(); return; }
+      if (!p) { p = document.createElement('div'); p.id = 'homePulse'; }
+      if (p.previousElementSibling !== hero) hero.after(p);
+      const iso = upcomingISO(), parts = readyParts(), done = parts.filter((x) => x.ok).length, lv = lastVisit();
+      let h = '';
+      if (iso) {
+        const left = parts.map((x, i) => [x, i]).filter(([x]) => !x.ok);
+        h += `<div class="hp-card"><div class="hp-row"><b>${esc(L2('Ready for your visit', 'Prêt pour votre visite'))}</b><span class="hp-n">${done} ${esc(L2('of', 'sur'))} ${parts.length}</span></div>
+          <div class="hp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${parts.length}" aria-valuenow="${done}" aria-label="${esc(L2('Ready', 'Prêt'))}"><span style="width:${Math.round(done / parts.length * 100)}%"></span></div>
+          ${left.length ? `<p class="hp-sub">${esc(L2('Still to do:', 'Encore à faire :'))}</p><div class="hp-chips">${left.map(([x, i]) => `<button type="button" class="tactile-btn hp-chip" data-hp="${i}">${esc(L2(x.en, x.fr))} ›</button>`).join('')}</div>`
+            : `<p class="hp-sub">✓ ${esc(L2('All set. Tap Next to see your pages.', 'Tout est prêt. Touchez Suivant pour voir vos pages.'))}</p>`}</div>`;
+      } else {
+        h += `<div class="hp-card"><div class="hp-row"><b>${esc(L2('How have things been?', 'Comment ça va ces temps-ci ?'))}</b></div>
+          <p class="hp-sub">${esc(L2('Four quick taps. Your doctor sees how you’ve been between visits.', 'Quatre touches rapides. Votre médecin voit comment vous allez entre les visites.'))}</p>
+          <button type="button" class="tactile-btn hp-go" data-hp="ck">${esc(ckRecent() ? L2('Check in again', 'Refaire le suivi') : L2('Start check-in', 'Commencer le suivi'))}</button></div>`;
+      }
+      if (!iso && lv && lv.todo && lv.todo.length) {   // with a visit booked, the Ready card is enough here; the pages show the rest
+        h += `<div class="hp-card hp-last"><div class="hp-row"><b>${esc(L2('From your last visit', 'De votre dernière visite'))}</b><span class="hp-sub2" data-notr>${esc(lv.day || vWhen(lv))}</span></div>
+          <ul class="hp-todo">${lv.todo.slice(0, 2).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${lv.todo.length > 2 ? `<p class="hp-sub">${esc(L2('+ ' + (lv.todo.length - 2) + ' more on your pages', '+ ' + (lv.todo.length - 2) + ' de plus sur vos pages'))}</p>` : ''}</div>`;
+      }
+      p.innerHTML = h;
+      p.onclick = (e) => { const b = e.target.closest('[data-hp]'); if (!b) return;
+        if (b.dataset.hp === 'ck') { openCheckin(); return; }
+        const x = parts[Number(b.dataset.hp)]; if (!x) return;
+        if (x.ck) { openCheckin(); return; }
+        const i = steps.findIndex((s) => s.id === x.go); if (i >= 0) { skipSetup = true; goTo(i); } };
+      applyLang(p);
+      const f = document.getElementById('homeFact'); if (f) f.remove();   // the person's own numbers replace the research cards here
+    }
+    { const rcsP = renderCurrentStep; renderCurrentStep = function () { const r = rcsP.apply(this, arguments); try { homePulse(); } catch (e) { console.warn('Home numbers', e); } return r; }; }
+    try { homePulse(); } catch (e) { console.warn('Home numbers', e); }
+    // in the week before a booked visit, Lilly / Reid offers the check-in once a day from the home
+    { const rcsO = renderCurrentStep; renderCurrentStep = function () { const r = rcsO.apply(this, arguments);
+        try { const iso = upcomingISO(), land = document.getElementById('screenLanding');
+          if (iso && daysTo(iso) <= 7 && !ckRecent() && land && land.classList.contains('lp-back') && land.offsetParent) {
+            let k = ''; try { k = localStorage.getItem('wellheard-ck-offer') || ''; } catch (e) { /* private mode */ }
+            if (k !== isoToday()) { try { localStorage.setItem('wellheard-ck-offer', isoToday()); } catch (e) { /* private mode */ }
+              showToast(L2('Your visit is soon. A quick check-in helps your doctor see how you’ve been.', 'Votre visite approche. Un petit suivi aide votre médecin à voir comment vous allez.')); } }
+        } catch (e) { console.warn('Check-in offer', e); }
+        return r; }; }
+
+    // the pages: "Since the last visit" (next steps, medicine changes) and the check-ins
+    function sinceBlock(forTeam) {
+      const lv = lastVisit(), cks = sinceLast(), fr = lang === 'fr'; let h = '';
+      if (lv) {
+        const head = (forTeam ? L2('Since the last visit', 'Depuis la dernière visite') : L2('Since my last visit', 'Depuis ma dernière visite')) + ` (${esc(lv.day || vWhen(lv))}${lv.who ? ', ' + esc(short(lv.who)) : ''})`;
+        const todo = (lv.todo || []).map((t) => `<li>${esc(t)}</li>`).join(''), meds = (lv.meds || []).map((m) => { const t = [m.change, m.name, m.dose, m.howOften].filter(Boolean).join(' '); return `<li>${esc(t.charAt(0).toUpperCase() + t.slice(1))}</li>`; }).join('');
+        if (todo || meds) h += `<h2>${head}</h2>${todo ? `<p><b>${fr ? 'Prochaines étapes données' : 'Next steps given'}</b></p><ul>${todo}</ul>` : ''}${meds ? `<p><b>${fr ? 'Changements de médicaments entendus' : 'Medicine changes heard'}</b></p><ul>${meds}</ul>` : ''}`;
+      }
+      if (forTeam && cks.length) {
+        const row = (c) => `<tr><td>${esc(new Date(c.at).toLocaleDateString(fr ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' }))}</td>${CK_Q.map((q) => `<td>${c[q.k] === undefined ? '–' : esc(ckWord(q, c[q.k]))}</td>`).join('')}</tr>`;
+        h += `<h2>${fr ? 'Suivis du patient' : 'Patient check-ins'}</h2><table class="ck-t"><thead><tr><th>${fr ? 'Date' : 'Date'}</th>${[L2('Overall', 'En général'), L2('Sleep', 'Sommeil'), L2('Getting around', 'Déplacements'), L2('Falls', 'Chutes')].map((t) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${cks.map(row).join('')}</tbody></table>
+          <p class="foot">${fr ? 'Réponses du patient, en une touche (Bien / Moyen / Difficile), du plus ancien au plus récent.' : 'The patient’s own one-tap answers (Good / Okay / Hard), oldest to newest.'}</p>`;
+      }
+      return h;
+    }
+    // right after "What matters most" (which always opens the page), before everything else
+    const putAfterMatters = (h, add) => { if (!add) return h; const has = !!tidyT(SID('matters').answer || ''); let i = h.indexOf('<h2>'); if (has && i > 0) i = h.indexOf('<h2>', i + 4); return i > 0 ? h.slice(0, i) + add + h.slice(i) : h; };
+    { const dpS = doctorPage; doctorPage = function () { return putAfterMatters(dpS(), sinceBlock(true)); }; }
+    { const ppS = patientPage; patientPage = function () { return putAfterMatters(ppS(), sinceBlock(false)); }; }
+
+    { const st = document.createElement('style'); st.textContent = `
+      #homePulse { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+      .hp-card { background: #fff; border: 1px solid #E6DFD0; border-radius: 20px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(60,50,30,.06), 0 12px 26px -18px rgba(60,50,30,.3); }
+      .hp-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      .hp-row b { font-size: 17px; font-weight: 700; color: #1E2634; line-height: 1.25; }
+      .hp-n { font-size: 17px; font-weight: 700; color: #2F5236; white-space: nowrap; }
+      .hp-sub { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: #425268; } .hp-sub2 { font-size: 14px; color: #5B6777; white-space: nowrap; }
+      .hp-bar { height: 10px; border-radius: 99px; background: #EDE7DA; margin-top: 10px; overflow: hidden; }
+      .hp-bar span { display: block; height: 100%; border-radius: 99px; background: #3B5E42; }
+      .hp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+      .hp-chip { display: inline-flex !important; width: auto !important; flex: 0 0 auto; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 14px; background: #FBEDE4; border: 1.5px solid #E2B9A6; color: #7A2E12; font-weight: 700; font-size: 15px; }
+      .hp-p { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 4px 0; font: inherit; font-size: 15.5px; color: #1E2634; text-align: left; cursor: pointer; }
+      .hp-p + .hp-p, .hp-list li + li .hp-p { border-top: 1px solid #F0EBE1; }
+      .hp-ic { flex: none; width: 24px; height: 24px; border-radius: 99px; border: 2px solid #B9B09E; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff; }
+      .hp-p.ok .hp-ic { background: #3B5E42; border-color: #3B5E42; }
+      .hp-p span:nth-child(2) { flex: 1; }
+      .hp-st { font-size: 14px; font-weight: 700; color: #9A3A1F; } .hp-p.ok .hp-st { color: #2F5236; font-weight: 600; }
+      .hp-go { margin-top: 10px; width: 100%; min-height: 48px; border-radius: 16px; background: #E5EFE7; border: 2px solid #3B5E42; color: #1E4627; font-weight: 700; font-size: 16px; }
+      .hp-todo { list-style: disc; margin: 6px 0 0; padding-left: 20px; font-size: 15px; line-height: 1.4; color: #1E2634; }
+      .ck-opts { display: flex; flex-direction: column; gap: 12px; }
+      .ck-o { min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 16px; border-radius: 18px; background: #fff; border: 2px solid #D6CFC0; font: inherit; font-size: 18px; font-weight: 700; color: #1E2634; text-align: left; }
+      .ck-o.on { background: #E5EFE7; border-color: #3B5E42; }
+      .ck-n { width: 40px; height: 40px; border-radius: 99px; border: 2px solid #425268; display: flex; align-items: center; justify-content: center; font-size: 16px; }
+      .ck-t { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0; } .ck-t th, .ck-t td { border: 1px solid #DDD6C8; padding: 4px 6px; text-align: left; } .ck-t th { background: #F4F0E8; }
+      #screenLanding.hs-welcome #homeFact { display: none !important; }`; document.head.appendChild(st); }
+
+
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
     // About 760px (roughly 70 characters a line), left-aligned beside the menu, instead of stretching across a wide screen.
     { const sa2 = sizeApp; sizeApp = function () { const r = sa2.apply(this, arguments); try { sideMenu(); } catch (e) { /* later */ } return r; }; }
