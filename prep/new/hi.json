@@ -572,6 +572,14 @@
   "What matters most to me": "मेरे लिए सबसे ज़रूरी",
   "What matters most to the patient": "मरीज़ के लिए सबसे ज़रूरी",
   "What matters most to them": "इस व्यक्ति के लिए सबसे ज़रूरी",
-  "Something else": "कुछ और"
+  "Something else": "कुछ और",
+  "Good news": "अच्छी ख़बर",
+  "What would you like to do today?": "आज आप क्या करना चाहेंगे?",
+  "Good morning": "सुप्रभात",
+  "Good afternoon": "नमस्ते",
+  "Good evening": "शुभ संध्या",
+  "Tap Next when you’re ready.": "तैयार हों तो अगला छुएँ।",
+  "Nothing is booked right now.": "अभी कोई अपॉइंटमेंट तय नहीं है।",
+  "You’re part-way through getting ready. Want to pick up where you left off?": "आपने तैयारी शुरू की थी। क्या वहीं से आगे बढ़ना चाहेंगे?"
  }
 }

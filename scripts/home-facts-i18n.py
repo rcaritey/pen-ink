@@ -718,3 +718,64 @@ for code, v in ELSE.items():
     d = json.loads(p.read_text(encoding='utf-8'))
     d['strings'].setdefault('Something else', v)
     p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+
+# ---- The home in two screens: welcome and "What would you like to do today?" (Rama, 1 Dec) ----
+EN3 = ['Good news', 'What would you like to do today?', 'Good morning', 'Good afternoon', 'Good evening', 'Tap Next when you’re ready.']
+T3 = {
+'es': ['Buena noticia', '¿Qué le gustaría hacer hoy?', 'Buenos días', 'Buenas tardes', 'Buenas noches', 'Toque Siguiente cuando esté listo.'],
+'pt': ['Boa notícia', 'O que você gostaria de fazer hoje?', 'Bom dia', 'Boa tarde', 'Boa noite', 'Toque em Seguinte quando estiver pronto.'],
+'it': ['Buona notizia', 'Cosa vorrebbe fare oggi?', 'Buongiorno', 'Buon pomeriggio', 'Buonasera', 'Tocchi Avanti quando è pronto.'],
+'pl': ['Dobra wiadomość', 'Co chciałby Pan / chciałaby Pani dziś zrobić?', 'Dzień dobry', 'Dzień dobry', 'Dobry wieczór', 'Proszę dotknąć Dalej, gdy będzie Pan/Pani gotowy/a.'],
+'ru': ['Хорошая новость', 'Что бы вы хотели сделать сегодня?', 'Доброе утро', 'Добрый день', 'Добрый вечер', 'Нажмите «Дальше», когда будете готовы.'],
+'uk': ['Добра новина', 'Що б ви хотіли зробити сьогодні?', 'Доброго ранку', 'Добрий день', 'Добрий вечір', 'Натисніть «Далі», коли будете готові.'],
+'el': ['Καλά νέα', 'Τι θα θέλατε να κάνετε σήμερα;', 'Καλημέρα', 'Καλό απόγευμα', 'Καλησπέρα', 'Πατήστε Επόμενο όταν είστε έτοιμοι.'],
+'tl': ['Magandang balita', 'Ano ang gusto ninyong gawin ngayon?', 'Magandang umaga', 'Magandang hapon', 'Magandang gabi', 'I-tap ang Susunod kapag handa na kayo.'],
+'vi': ['Tin vui', 'Hôm nay bạn muốn làm gì?', 'Chào buổi sáng', 'Chào buổi chiều', 'Chào buổi tối', 'Chạm Tiếp theo khi bạn sẵn sàng.'],
+'ko': ['좋은 소식', '오늘 무엇을 하고 싶으세요?', '좋은 아침입니다', '좋은 오후입니다', '좋은 저녁입니다', '준비되면 다음을 누르세요.'],
+'zh': ['好消息', '今天您想做什么？', '早上好', '下午好', '晚上好', '准备好了就点“下一个”。'],
+'yue': ['好消息', '今日你想做乜嘢？', '早晨', '午安', '晚安', '準備好就撳「下一個」。'],
+'ar': ['خبر سار', 'ماذا تودّ أن تفعل اليوم؟', 'صباح الخير', 'مساء الخير', 'مساء الخير', 'اضغط التالي عندما تكون مستعدًا.'],
+'fa': ['خبر خوب', 'امروز دوست دارید چه کاری انجام دهید؟', 'صبح بخیر', 'عصر بخیر', 'شب بخیر', 'هر وقت آماده بودید «بعدی» را بزنید.'],
+'ur': ['خوشخبری', 'آج آپ کیا کرنا چاہیں گے؟', 'صبح بخیر', 'سہ پہر بخیر', 'شام بخیر', 'جب تیار ہوں تو اگلا دبائیں۔'],
+'hi': ['अच्छी ख़बर', 'आज आप क्या करना चाहेंगे?', 'सुप्रभात', 'नमस्ते', 'शुभ संध्या', 'तैयार हों तो अगला छुएँ।'],
+'pa': ['ਚੰਗੀ ਖ਼ਬਰ', 'ਅੱਜ ਤੁਸੀਂ ਕੀ ਕਰਨਾ ਚਾਹੋਗੇ?', 'ਸ਼ੁਭ ਸਵੇਰ', 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ', 'ਸ਼ੁਭ ਸ਼ਾਮ', 'ਤਿਆਰ ਹੋਵੋ ਤਾਂ ਅੱਗੇ ਛੂਹੋ।'],
+'gu': ['સારા સમાચાર', 'આજે તમે શું કરવા માંગો છો?', 'સુપ્રભાત', 'નમસ્તે', 'શુભ સાંજ', 'તૈયાર હો ત્યારે આગળ દબાવો.'],
+'ta': ['நல்ல செய்தி', 'இன்று நீங்கள் என்ன செய்ய விரும்புகிறீர்கள்?', 'காலை வணக்கம்', 'மதிய வணக்கம்', 'மாலை வணக்கம்', 'தயாரானதும் அடுத்து என்பதைத் தொடுங்கள்.'],
+}
+for code, tr in T3.items():
+    assert len(tr) == len(EN3), (code, len(tr))
+    p = root / f'{code}.json'
+    d = json.loads(p.read_text(encoding='utf-8'))
+    d['strings'].update(dict(zip(EN3, tr)))
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+print('home screens added to', len(T3), 'packs')
+
+# Reid's line on the welcome (after the greeting)
+EN4 = ['Nothing is booked right now.', 'You’re part-way through getting ready. Want to pick up where you left off?']
+T4 = {
+'es': ['No hay nada agendado por ahora.', 'Ya empezó a prepararse. ¿Quiere seguir donde lo dejó?'],
+'pt': ['Não há nada marcado por enquanto.', 'Você já começou a se preparar. Quer continuar de onde parou?'],
+'it': ['Per ora non c’è niente in programma.', 'Ha già iniziato a prepararsi. Vuole riprendere da dove era rimasto?'],
+'pl': ['Na razie nic nie jest zaplanowane.', 'Przygotowania są w toku. Kontynuować od miejsca, w którym Pan/Pani skończył/a?'],
+'ru': ['Пока ничего не запланировано.', 'Вы уже начали подготовку. Продолжить с того места, где остановились?'],
+'uk': ['Поки нічого не заплановано.', 'Ви вже почали підготовку. Продовжити з того місця, де зупинилися?'],
+'el': ['Δεν υπάρχει τίποτα κλεισμένο προς το παρόν.', 'Έχετε ξεκινήσει την προετοιμασία. Θέλετε να συνεχίσετε από εκεί που σταματήσατε;'],
+'tl': ['Wala pang naka-iskedyul sa ngayon.', 'Nasa kalagitnaan kayo ng paghahanda. Gusto ba ninyong ituloy kung saan kayo tumigil?'],
+'vi': ['Hiện chưa có lịch hẹn nào.', 'Bạn đang chuẩn bị dở. Bạn muốn tiếp tục từ chỗ đã dừng không?'],
+'ko': ['지금은 예약된 일정이 없습니다.', '준비를 하다가 멈추셨어요. 멈춘 곳부터 계속할까요?'],
+'zh': ['目前还没有预约。', '您已经准备了一部分。要从上次停下的地方继续吗？'],
+'yue': ['暫時未有預約。', '你準備咗一部分。想唔想由上次停低嘅地方繼續？'],
+'ar': ['لا يوجد موعد محجوز حاليًا.', 'لقد بدأت التحضير. هل تريد المتابعة من حيث توقفت؟'],
+'fa': ['فعلاً نوبتی ثبت نشده است.', 'آماده‌سازی را نیمه‌کاره گذاشته‌اید. می‌خواهید از همان‌جا ادامه دهید؟'],
+'ur': ['ابھی کوئی ملاقات طے نہیں ہے۔', 'آپ نے تیاری شروع کی تھی۔ کیا وہیں سے جاری رکھنا چاہیں گے؟'],
+'hi': ['अभी कोई अपॉइंटमेंट तय नहीं है।', 'आपने तैयारी शुरू की थी। क्या वहीं से आगे बढ़ना चाहेंगे?'],
+'pa': ['ਹਾਲੇ ਕੋਈ ਮੁਲਾਕਾਤ ਤੈਅ ਨਹੀਂ ਹੈ।', 'ਤੁਸੀਂ ਤਿਆਰੀ ਸ਼ੁਰੂ ਕੀਤੀ ਸੀ। ਕੀ ਉੱਥੋਂ ਹੀ ਜਾਰੀ ਰੱਖਣਾ ਚਾਹੋਗੇ?'],
+'gu': ['હાલ કોઈ મુલાકાત નક્કી નથી.', 'તમે તૈયારી શરૂ કરી હતી. શું ત્યાંથી જ આગળ વધવું છે?'],
+'ta': ['இப்போது எந்தச் சந்திப்பும் பதிவாகவில்லை.', 'நீங்கள் தயாரிப்பைப் பாதியில் விட்டிருக்கிறீர்கள். நிறுத்திய இடத்திலிருந்து தொடரலாமா?'],
+}
+for code, tr in T4.items():
+    p = root / f'{code}.json'
+    d = json.loads(p.read_text(encoding='utf-8'))
+    for k, v in zip(EN4, tr): d['strings'].setdefault(k, v)
+    p.write_text(json.dumps(d, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')
+print("Reid's welcome line added")

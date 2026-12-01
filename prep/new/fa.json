@@ -572,6 +572,14 @@
   "What matters most to me": "آنچه برای من مهم‌تر است",
   "What matters most to the patient": "آنچه برای بیمار مهم‌تر است",
   "What matters most to them": "آنچه برای این فرد مهم‌تر است",
-  "Something else": "چیز دیگر"
+  "Something else": "چیز دیگر",
+  "Good news": "خبر خوب",
+  "What would you like to do today?": "امروز دوست دارید چه کاری انجام دهید؟",
+  "Good morning": "صبح بخیر",
+  "Good afternoon": "عصر بخیر",
+  "Good evening": "شب بخیر",
+  "Tap Next when you’re ready.": "هر وقت آماده بودید «بعدی» را بزنید.",
+  "Nothing is booked right now.": "فعلاً نوبتی ثبت نشده است.",
+  "You’re part-way through getting ready. Want to pick up where you left off?": "آماده‌سازی را نیمه‌کاره گذاشته‌اید. می‌خواهید از همان‌جا ادامه دهید؟"
  }
 }

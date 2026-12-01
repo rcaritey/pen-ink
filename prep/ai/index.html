@@ -11245,19 +11245,54 @@
       return `${good ? `<b class="hf-g">${L2('Good news:', 'Bonne nouvelle :')}</b> ` : ''}<span class="hf-a">${esc(t[0])}</span>${short ? '' : ` <b class="hf-b">${esc(t[1])}</b>`} <span class="hf-s" data-notr>(${esc(x.src)})</span>`
         + (m ? `<details class="hf-m"><summary>${esc(m[0])}</summary><span>${esc(m[1])}</span></details>` : '');
     };
+    // each fact gets its headline number and a small picture of it (Rama, 1 Dec: "make it more attractive, bring it alive")
+    const FACT_VIZ = [
+      ['40–80%', { t: 'range', a: 40, b: 80 }], ['½', { t: 'dots', n: 10, on: 5 }], ['1 / 3', { t: 'dots', n: 3, on: 1 }], ['11 s', { t: 'clock', s: 11 }],
+      ['33', { t: 'up' }], ['1 / 3', { t: 'dots', n: 3, on: 1, people: 1 }],
+      ['59 → 79', { t: 'pairs' }], ['−32%', { t: 'drop', to: 68 }], ['−80%', { t: 'drop', to: 19 }], ['1965 → 2020', { t: 'smoke' }],
+      ['−47%', { t: 'drop', to: 53 }], ['+50%', { t: 'rise', to: 150 }], ['≈ ½', { t: 'dots', n: 10, on: 4.5 }]];
+    HOME_FACTS.forEach((x, i) => { if (FACT_VIZ[i]) { x.fig = FACT_VIZ[i][0]; x.viz = FACT_VIZ[i][1]; } });
+    function vizSVG(v, good) {
+      const A = good ? '#3B5E42' : '#B5462A', S = good ? '#CFE0D2' : '#F1D5C9', N = '#1E2634';
+      const box = (inner) => `<svg class="fv" viewBox="0 0 64 64" width="64" height="64" aria-hidden="true" focusable="false">${inner}</svg>`;
+      const arc = (pct, r, col, w, from) => { const c = 2 * Math.PI * r; return `<circle cx="32" cy="32" r="${r}" fill="none" stroke="${col}" stroke-width="${w}" stroke-dasharray="${(c * pct / 100).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-c * (from || 0) / 100).toFixed(1)}" transform="rotate(-90 32 32)" stroke-linecap="butt"/>`; };
+      if (v.t === 'range') return box(`<circle cx="32" cy="32" r="24" fill="none" stroke="${S}" stroke-width="10"/>${arc(40, 24, A, 10, 40)}${arc(40, 24, A, 10, 0).replace(A, A + '" opacity=".35')}`);
+      if (v.t === 'clock') return box(`<circle cx="32" cy="32" r="24" fill="none" stroke="${S}" stroke-width="10"/>${arc(v.s / 60 * 100, 24, A, 10, 0)}<line x1="32" y1="32" x2="32" y2="14" stroke="${N}" stroke-width="3" stroke-linecap="round"/>`);
+      if (v.t === 'dots') { const n = v.n, cols = n > 5 ? 5 : n, rows = Math.ceil(n / cols), gap = 64 / cols, r = Math.min(gap / 2 - 2, 9); let o = '';
+        for (let i = 0; i < n; i++) { const cx = gap * (i % cols) + gap / 2, cy = rows === 1 ? 32 : 18 + 28 * Math.floor(i / cols), f = Math.max(0, Math.min(1, v.on - i));
+          o += v.people ? `<circle cx="${cx}" cy="${cy - 7}" r="${r * 0.55}" fill="${f ? A : S}"/><path d="M${cx - r} ${cy + 12} a${r} ${r} 0 0 1 ${2 * r} 0z" fill="${f ? A : S}"/>`
+            : `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${S}"/>` + (f >= 1 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${A}"/>` : f > 0 ? `<path d="M${cx} ${cy - r} a${r} ${r} 0 0 0 0 ${2 * r}z" fill="${A}"/>` : ''); }
+        return box(o); }
+      if (v.t === 'drop' || v.t === 'rise') { const max = Math.max(100, v.to), h = (x) => 48 * x / max;
+        return box(`<rect x="10" y="${56 - h(100)}" width="18" height="${h(100)}" rx="3" fill="${S}"/><rect x="36" y="${56 - h(v.to)}" width="18" height="${h(v.to)}" rx="3" fill="${A}"/><line x1="6" y1="56.5" x2="58" y2="56.5" stroke="${N}" stroke-width="1.5"/>`); }
+      if (v.t === 'pairs') { const h = (x) => (x - 40) * 1.1;
+        return box([[8, 59, 79], [36, 61, 84]].map(([x, a, b]) => `<rect x="${x}" y="${56 - h(a)}" width="9" height="${h(a)}" rx="2" fill="${S}"/><rect x="${x + 11}" y="${56 - h(b)}" width="9" height="${h(b)}" rx="2" fill="${A}"/>`).join('') + `<line x1="4" y1="56.5" x2="60" y2="56.5" stroke="${N}" stroke-width="1.5"/>`); }
+      if (v.t === 'smoke') { let o = ''; for (let i = 0; i < 10; i++) { const cx = 6 + i * 5.8; o += `<circle cx="${cx}" cy="20" r="2.6" fill="${i < 5 ? S.replace('#', '#') && '#C9BBA8' : '#E6DFD0'}"/><circle cx="${cx}" cy="44" r="2.6" fill="${i < 1 ? A : S}"/>`; }
+        return box(o + `<text x="32" y="12" text-anchor="middle" font-size="8" font-weight="700" fill="${N}">1965</text><text x="32" y="60" text-anchor="middle" font-size="8" font-weight="700" fill="${N}">2020</text>`); }
+      return box(`<path d="M32 10 L50 32 H39 V54 H25 V32 H14 Z" fill="${A}"/>`);   // 'up': more questions asked
+    }
+    function factCard(x, good) {
+      const t = lang === 'fr' ? x.fr : x.en, m = x.more ? (lang === 'fr' ? x.more.fr : x.more.en) : null;
+      return `<div class="fc${good ? ' fc-g' : ''}">${vizSVG(x.viz || {}, good)}<div class="fc-t">`
+        + (good ? `<span class="fc-k">${L2('Good news', 'Bonne nouvelle')}</span>` : '')
+        + `<span class="fc-n" data-notr>${esc(x.fig || '')}</span><span class="fc-a">${esc(t[0])}</span> <b class="fc-b">${esc(t[1])}</b><span class="fc-s" data-notr>${esc(x.src)}</span>`
+        + (m ? `<details class="hf-m"><summary>${esc(m[0])}</summary><span>${esc(m[1])}</span></details>` : '') + `</div></div>`;
+    }
     function homeFact() {   // the home: one WellHeard fact and one piece of good news, under the greeting
       const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero'); if (!land || !hero) return;
       if (!land.classList.contains('lp-back')) return;
-      let f = hero.querySelector('#homeFact');
-      if (!f) { f = document.createElement('div'); f.id = 'homeFact'; f.className = 'hf-c'; hero.appendChild(f); }
-      f.innerHTML = `<p class="hf-p">${factHTML(FACT_WH)}</p><p class="hf-p">${factHTML(FACT_HEALTH, true, true)}</p>`;
+      let f = document.getElementById('homeFact');
+      if (!f) { f = document.createElement('div'); f.id = 'homeFact'; f.className = 'hf-c'; }
+      if (f.previousElementSibling !== hero) hero.after(f);   // under the greeting card, not inside it
+      f.innerHTML = factCard(FACT_WH) + factCard(FACT_HEALTH, true);
       if (typeof applyLang === 'function') applyLang(f);
     }
     function firstFact() {   // the first page for someone new: the WellHeard fact is "Ever left the doctor's…"; the good news goes under it
       const hook = document.getElementById('landingHook'); if (!hook) return;
       let f = document.getElementById('firstFact');
-      if (!f) { f = document.createElement('p'); f.id = 'firstFact'; f.className = 'hf-c ff'; hook.after(f); }
-      f.innerHTML = factHTML(FACT_HEALTH, true);
+      if (!f) { f = document.createElement('div'); f.id = 'firstFact'; f.className = 'hf-c ff'; hook.after(f); }
+      hook.classList.add('hidden');   // its words are the first card now, with a picture
+      f.innerHTML = factCard(HOME_FACTS[0]) + factCard(FACT_HEALTH, true);
       const what = document.getElementById('landingWhat'); if (what) what.classList.add('hidden');   // the card below already says what Reid does
       if (typeof applyLang === 'function') applyLang(f);
     }
@@ -11342,6 +11377,92 @@
     { const dp = doctorPage; doctorPage = function () { return putFirst(dp(), mattersBlock(L2('What matters most to the patient', 'Ce qui compte le plus pour le patient'))); }; }
     { const pp = patientPage; patientPage = function () { return putFirst(pp(), mattersBlock(L2('What matters most to me', 'Ce qui compte le plus pour moi'))); }; }
     { const cp = circlePage; circlePage = function () { return putFirst(cp(), mattersBlock(L2('What matters most to them', 'Ce qui compte le plus pour la personne'))); }; }
+
+
+    // ---------- The home in two screens (Rama, 1 Dec: "too much on the page") ----------
+    // Returning: 1 Welcome: language, greeting, a WellHeard fact and good news, then Next.
+    //            2 "What would you like to do today?": continue, prepare, record a visit, my appointments.
+    // First time: the first page keeps the language, "Ever left the doctor's…" with its fact, and the good news.
+    let homeStage = 'welcome';
+    function homeStages() {
+      const land = document.getElementById('screenLanding'), app = document.getElementById('appContainer'); if (!land || !app) return;
+      const back = land.classList.contains('lp-back'), menu = back && homeStage === 'menu';
+      land.classList.toggle('hs-welcome', back && !menu); land.classList.toggle('hs-menu', menu);
+      if (back) app.classList.toggle('home-back', menu);   // the welcome has the Next button at the bottom; the choices don't need it
+      if (back && !menu) { const l = document.getElementById('nextNavLabel'); if (l) l.textContent = L2('Next', 'Suivant'); }
+      const nb = document.getElementById('homeNew');
+      let h = document.getElementById('homeMenuHead');
+      if (!h && nb) { h = document.createElement('div'); h.id = 'homeMenuHead'; h.className = 'hm-h';
+        h.addEventListener('click', (e) => { if (!e.target.closest('[data-hm="back"]')) return; ensureCtx(); hush(true); homeStage = 'welcome'; renderCurrentStep(); }); }
+      if (h && nb && h.nextElementSibling !== nb) nb.before(h);
+      if (h) { h.hidden = !menu;
+        h.innerHTML = `<button type="button" data-hm="back" class="tactile-btn hm-back">‹ ${L2('Back', 'Retour')}</button><h1 class="hm-t">${L2('What would you like to do today?', 'Que voulez-vous faire aujourd’hui ?')}</h1>`;
+        if (typeof applyLang === 'function') applyLang(h); }
+    }
+    { const rcsH2 = renderCurrentStep; renderCurrentStep = function () { const r = rcsH2.apply(this, arguments); try { homeStages(); } catch (e) { console.warn('Home screens', e); } return r; }; }
+    try { homeStages(); } catch (e) { console.warn('Home screens', e); }
+    { const gnH2 = goNext; goNext = function () {
+        const st = steps[currentIndex];
+        if (st && st.mode === 'landing' && consent && consent.choice && homeStage === 'welcome') { hush(true); homeStage = 'menu'; renderCurrentStep(); return; }
+        return gnH2.apply(this, arguments);
+      }; }
+    // Reid reads what is on the screen: the welcome's two facts, or the choices
+    { const rfp2 = readFirstPage; readFirstPage = async function () {
+        if (!(consent && consent.choice && steps[currentIndex].mode === 'landing' && homeStage === 'welcome')) return rfp2.apply(this, arguments);
+        const pick = (x) => (lang === 'fr' ? x.fr : x.en);
+        const parts = [greetWord(), pick(FACT_WH).join(' '), L2('Good news: ', 'Bonne nouvelle : ') + pick(FACT_HEALTH)[0], L2('Tap Next when you’re ready.', 'Touchez Suivant quand vous êtes prêt.')];
+        const out = isMT() ? await Promise.all(parts.map((t) => mt(t))) : parts;
+        if (firstName()) out[0] += ', ' + firstName();
+        out[0] += '.';
+        await say(out.join(' '), true);
+      }; }
+    { const st = document.createElement('style'); st.textContent = `
+      #screenLanding.hs-welcome #homeNew, #screenLanding.hs-welcome #landingRec, #screenLanding.hs-welcome #landingAppts,
+      #screenLanding.hs-welcome #privacyLink, #screenLanding.hs-welcome #homeAside, #screenLanding.hs-welcome .lb-q { display: none !important; }
+      #screenLanding.hs-menu #landingBack, #screenLanding.hs-menu #homeLang, #screenLanding.hs-menu #homeAside { display: none !important; }
+      .hm-h[hidden] { display: none !important; }
+      .hm-h { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+      .hm-back { min-height: 44px; padding: 0 14px; border-radius: 14px; background: #fff; border: 2px solid #D6CFC0; color: #1E2634; font-weight: 800; font-size: 15px; }
+      .hm-t { margin: 0; font-size: 1.5rem; line-height: 1.15; font-weight: 800; color: #1E2634; letter-spacing: -0.01em; }
+      #screenLanding.hs-welcome .hf-c { font-size: 16px; line-height: 1.35; margin-top: 8px; } #screenLanding.hs-welcome .hf-p + .hf-p { margin-top: 10px; }
+      #screenLanding.hs-welcome .hf-s { font-size: 13px; }
+      /* the first page for someone new: language, "Ever left the doctor's…" with its fact, and the good news */
+      #screenLanding:not(.lp-back) #landingCard, #screenLanding:not(.lp-back) #landingAppts { display: none !important; }
+      #screenLanding:not(.lp-back) .ff { font-size: 16px; line-height: 1.4; }`; document.head.appendChild(st); }
+    { const st = document.createElement('style'); st.textContent = `
+      .fc { display: flex; gap: 12px; align-items: flex-start; background: #fff; border: 1px solid #EBD3B8; border-radius: 18px; padding: 8px 12px; margin-top: 6px;
+        box-shadow: 0 1px 2px rgba(120,70,40,.08), 0 8px 20px -12px rgba(120,70,40,.25); }
+      .fc.fc-g { border-color: #CFE0D2; box-shadow: 0 1px 2px rgba(40,80,50,.08), 0 8px 20px -12px rgba(40,80,50,.25); }
+      .fc .fv { flex: none; width: 50px; height: 50px; margin-top: 2px; }
+      .fc-t { display: block; min-width: 0; font-size: 15px; line-height: 1.25; color: #1E2634; font-weight: 400; }
+      .fc-k { font-size: 13px; font-weight: 700; color: #3B5E42; margin-right: 6px; }
+      .fc-g .fc-n { display: inline; } .fc-g .fc-k + .fc-n::after { content: ''; display: block; }
+      .fc-n { display: block; font-size: 24px; line-height: 1.1; font-weight: 700; letter-spacing: -.01em; color: #B5462A; margin-bottom: 2px; font-variant-numeric: tabular-nums; }
+      .fc-g .fc-n { color: #3B5E42; }
+      .fc-b { font-weight: 700; color: #1E2634; }
+      .fc-s { display: block; margin-top: 2px; font-size: 13px; color: #5B6777; }
+      #screenLanding.hs-welcome #homeFact .fc + .fc { margin-top: 8px; }
+      #firstFact.ff { margin-top: 0; }
+      #appContainer.tiny .fc .fv { width: 48px; height: 48px; } #appContainer.tiny .fc-n { font-size: 22px; } #appContainer.tiny .fc-t { font-size: 14px; }`; document.head.appendChild(st); }
+    // to fit one phone screen: on the welcome, Reid greets them by name in his bubble, so the greeting card isn't needed.
+    // The name is never sent for translation: only "Good morning" and the rest of the line are.
+    const greetWord = () => { const h = new Date().getHours(); return h < 12 ? L2('Good morning', 'Bonjour') : h < 18 ? L2('Good afternoon', 'Bon après-midi') : L2('Good evening', 'Bonsoir'); };
+    const firstName = () => String(SID('name').answer || '').trim().split(/\s+/)[0] || '';
+    { const shW = showHello; showHello = function () {
+        const r = shW.apply(this, arguments);
+        const t = hello && hello.querySelector('.hb-t');
+        if (t && consent && consent.choice && steps[currentIndex].mode === 'landing' && homeStage === 'welcome') {
+          const rest = homeReidLine().replace(/^(Nice to see you\. |Content de vous revoir\. )/, ''), nm = firstName();
+          t.innerHTML = `<span>${esc(greetWord())}</span>${nm ? `, <span data-notr>${esc(nm)}</span>` : ''}. <span>${esc(rest)}</span>`;
+          if (typeof applyLang === 'function') applyLang(t);
+        }
+        return r;
+      }; }
+    { const st = document.createElement('style'); st.textContent = `
+      #screenLanding.hs-welcome .lb-hero { display: none !important; }
+      #screenLanding:not(.lp-back) #privacyLink { display: none !important; }   /* the privacy page comes right after Get started */
+      #screenLanding:not(.lp-back) #landingWelcome ~ h1 { display: none; }   /* the first card says it, with its picture (Rama, 1 Dec) */`; document.head.appendChild(st); }
+    Object.assign(FR, { 'Tap Next when you’re ready.': 'Touchez Suivant quand vous êtes prêt.' });
 
 
     // ---------- computers: the question, answer box and buttons stop at a comfortable reading width (Rama, 27 Nov) ----------
@@ -11458,6 +11579,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=222617"></script>
+<script src="/prep/ai/alt.js?v=98465178"></script>
 </body>
 </html>
