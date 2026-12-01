@@ -121,7 +121,7 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 
 <section class="band" style="padding-top:0">
   <div class="wrap why">
-    <div><h2>The patient leads</h2><p>It asks whether they want to talk first or be asked questions, and waits. Nothing moves until they say carry on.</p></div>
+    <div><h2>What matters most, first</h2><p>Before any symptoms, it asks what matters most to the patient, so the visit is shaped around their life. Then it lets them lead, and waits.</p></div>
     <div><h2>Questions they'd miss</h2><p>It suggests questions a patient wouldn't think of but recognises as important, and adds only the ones they choose.</p></div>
     <div><h2>One page, two views</h2><p>A short, plain page for the patient to carry in, and a fuller list for the family member who comes along.</p></div>
   </div>
@@ -131,10 +131,10 @@ button:disabled{opacity:.45;cursor:default;transform:none}
 {
 const steps=[
  {msgs:[["note","WellHeard opens by explaining that nothing happens until Margaret says “carry on”."],["ai","Good morning, Margaret. Do you have an appointment coming up, or is there anything I can help you with?"],["pt","I see Dr. Okafor, my neurologist, on Thursday."]],add:"appt"},
+ {msgs:[["ai","Before we get into the details: what matters most to you in your life right now?"],["pt","Staying independent in my own home. Gardening. And walking to church on Sunday mornings."]],add:"matters"},
  {msgs:[["ai","Would you like to start by telling me what's on your mind? Or I can ask you some questions, if you'd prefer."],["pt","Let me tell you first. My pills seem to wear off before the next dose is due."]],add:"change1"},
  {msgs:[["note","18 seconds of quiet."],["ai","Should I continue, or do you need more time?"],["pt","Give me a moment… Yes. I've also nearly fallen twice in the kitchen this month."]],add:"change2"},
  {msgs:[["ai","What would you most like to come away with on Thursday?"],["pt","Whether we can change when I take my pills."]],add:"q1"},
- {msgs:[["ai","Which everyday activities matter most to you right now?"],["pt","Gardening. And walking to church on Sunday mornings."]],add:"matters"},
  {msgs:[["ai","Some people in your situation also ask: “Should I see a physiotherapist about the near-falls?” or “Could my sleep be playing a part?” Would you like to add either?"],["pt","Yes, add the physiotherapist one."]],add:"q2"},
  {msgs:[["ai","Here's your page. It starts with a line you can say to Dr. Okafor when you sit down. Shall I print it?"],["pt","Yes please. That's very clear."]],add:"opener"}
 ];
@@ -148,16 +148,16 @@ function patient(){
  return `<div class="sh-top"><p class="sh-title">My appointment</p><span class="sh-brand">WellHeard · sample</span></div>
  ${has("opener")?`<div class="opener fresh">“I have some questions I'd like to go through. May I start?”</div>`:""}
  <div class="sec"><h3>Who and when</h3><ul>${has("appt")?`<li${cls("appt")}>Dr. Okafor, neurologist · Thursday</li>`:empty}</ul></div>
+ <div class="sec"><h3>What matters most to me</h3><ul>${has("matters")?`<li${cls("matters")}>Staying independent in my own home</li><li${cls("matters")}>Gardening</li><li${cls("matters")}>Walking to church on Sunday mornings</li>`:empty}</ul></div>
  <div class="sec"><h3>What has changed</h3><ul>${has("change1")?`<li${cls("change1")}>My pills wear off before the next dose is due</li>`:empty}${has("change2")?`<li${cls("change2")}>Two near-falls in the kitchen this month</li>`:""}</ul></div>
  <div class="sec"><h3>My questions</h3><ol>${has("q1")?`<li${cls("q1")}>Can we change when I take my pills?</li>`:empty}${has("q2")?`<li${cls("q2")}>Should I see a physiotherapist about the near-falls?</li>`:""}</ol></div>
- <div class="sec"><h3>What matters to me</h3><ul>${has("matters")?`<li${cls("matters")}>Gardening</li><li${cls("matters")}>Walking to church on Sunday mornings</li>`:empty}</ul></div>
  <p class="foot">Written in Margaret's own words. Nothing here is medical advice.</p>`;
 }
 function care(){
  return `<div class="sh-top"><p class="sh-title">For the family member</p><span class="sh-brand">WellHeard · sample</span></div>
  <div class="sec"><h3>Before Thursday</h3><ul>${has("change1")?`<li${cls("change1")}>Note what time each dose is taken and when it wears off, for 3 days</li>`:empty}${has("appt")?`<li>Bring the current medication list</li>`:""}</ul></div>
  <div class="sec"><h3>In the room</h3><ul>${has("q1")?`<li${cls("q1")}>Let Margaret start; she has her own opening line</li><li${cls("q1")}>Write down any change to pill timing, exactly as said</li>`:empty}${has("change2")?`<li${cls("change2")}>Mention where and when the near-falls happened</li>`:""}</ul></div>
- <div class="sec"><h3>After</h3><ul>${has("q2")?`<li${cls("q2")}>If a physiotherapy referral is made, book it within the week</li>`:empty}${has("matters")?`<li${cls("matters")}>Check the plan keeps gardening and Sunday walks possible</li>`:""}</ul></div>
+ <div class="sec"><h3>After</h3><ul>${has("q2")?`<li${cls("q2")}>If a physiotherapy referral is made, book it within the week</li>`:empty}${has("matters")?`<li${cls("matters")}>Check the plan supports what matters most to her: staying independent, gardening, Sunday walks</li>`:""}</ul></div>
  <p class="foot">Same information as Margaret's page, arranged for the person helping.</p>`;
 }
 function render(){
