@@ -11428,6 +11428,25 @@
       .fr-dot { width: 26px; height: 26px; border-radius: 999px; background: #C62828; box-shadow: inset 0 0 0 7px #C62828, inset 0 0 0 9px #fff; flex: none; }
       .fr-t { display: flex; flex-direction: column; line-height: 1.1; } .fr-t b { font-size: 16px; font-weight: 800; } .fr-t small { font-size: 12.5px; font-weight: 700; }`; document.head.appendChild(st); }
     Object.assign(FR, { 'Record': 'Enregistrer', 'At the doctor’s now': 'Chez le médecin' });
+    // Reid's note, smaller (Rama, 1 Dec: "takes up too much space"): on the home his line sits beside a round play button;
+    // on the first page the text and the Yes / No buttons are smaller
+    { const shC = showHello; showHello = function () {
+        const r = shC.apply(this, arguments);
+        const b = hello && hello.querySelector('.hb-warm .hb-b');
+        if (b) { const stop = b.dataset.hi === 'stop', label = stop ? L2('Stop', 'Arrêter') : L2('Read aloud', 'Lire à voix haute');
+          b.classList.add('hb-ic'); b.setAttribute('aria-label', label); b.title = label;
+          b.innerHTML = stop ? '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>'
+            : '<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>'; }
+        return r;
+      }; }
+    { const st = document.createElement('style'); st.textContent = `
+      #appContainer:not(.wide) #reidHello { padding: 10px 12px !important; gap: 8px !important; border-radius: 18px !important; margin-top: 8px !important; }
+      #appContainer:not(.wide) #reidHello > p { font-size: 15px !important; line-height: 1.3 !important; }
+      #appContainer:not(.wide) #reidHello [data-hi] { min-height: 44px !important; font-size: 15px !important; }
+      #reidHello .hb-warm { flex-wrap: nowrap !important; gap: 10px; align-items: center; }
+      #reidHello .hb-warm .hb-t { white-space: normal !important; font-size: 15px !important; line-height: 1.3; flex: 1 1 auto; min-width: 0; }
+      #reidHello .hb-b.hb-ic { width: 44px; min-width: 44px; height: 44px; min-height: 44px !important; padding: 0 !important; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+      #sideReid .hb-row.hb-warm { flex-wrap: nowrap; } #sideReid .hb-b.hb-ic { width: 44px; }`; document.head.appendChild(st); }
     // Reid reads what is on the screen: the welcome's two facts, or the choices
     { const rfp2 = readFirstPage; readFirstPage = async function () {
         if (!(consent && consent.choice && steps[currentIndex].mode === 'landing' && homeStage === 'welcome')) return rfp2.apply(this, arguments);
@@ -11601,6 +11620,6 @@
       + (log.length ? log.join('\n') : 'no problems logged');
   } catch (e) { box.textContent = 'MIC CHECK error: ' + e.message; } }, 400);
 })();</script>
-<script src="/prep/ai/alt.js?v=8163702"></script>
+<script src="/prep/ai/alt.js?v=70130923"></script>
 </body>
 </html>
