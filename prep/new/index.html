@@ -4437,7 +4437,7 @@
       const fr = lang === 'fr', name = SID('name').answer, qs = allQs();
       const mention = items(tidyT(SID('story').answer).replace(/([.!?])\s+/g, '$1\n')).slice(0, 5);
       return `<div class="pg"><h1>${fr ? 'Ma page' : 'My page'}${name ? ' · ' + esc(short(name)) : ''}</h1>${glance()}
-        <h2>${fr ? 'Pour commencer' : 'Start with'}</h2><p class="say">${fr ? "« J'ai quelques questions. Est-ce que je peux commencer ? »" : '"I have some questions I\'d like to go through. May I start?"'}</p>
+        <h2>${fr ? 'Pour commencer' : 'Start with'}</h2><p class="say">${fr ? '« J’ai quelques questions. Elles sont en haut de cette page. Est-ce qu’on peut commencer par celles-là ? »' : '“I have a few questions. They’re at the top of this page. Could we start with those?”'}</p>
         <p>${fr ? 'Donnez le résumé au médecin. Puis demandez : « Est-ce que je peux enregistrer ce rendez-vous sur mon téléphone ? »' : 'Hand the doctor your summary. Then ask: "Is it okay if I record this appointment on my phone?"'}</p>
         ${mention.length ? `<h2>${fr ? 'À mentionner' : 'Make sure I mention'}</h2><ul>${mention.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${chartPrint()}
@@ -7937,6 +7937,7 @@
     });
     { const st = document.createElement('style'); st.textContent = `
       .vs-say { margin: 0; font-size: 17px; font-weight: 800; color: #1E4627; background: #E5EFE7; border-radius: 14px; padding: 10px 14px; line-height: 1.35; }
+      .vs-hand { display: flex; flex-direction: column; gap: 4px; } .vs-hand-h { margin: 0 2px; font-size: 15px; font-weight: 800; color: #425268; }
       .vs-link { align-self: center; min-height: 44px; padding: 0 10px; background: none; border: 0; color: #3B5E42; font-weight: 800; font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
       .vs-qhead { display: flex; justify-content: space-between; align-items: baseline; margin: 2px 2px 0; font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #425268; }
       .vs-qs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -7956,7 +7957,7 @@
       const gbV = goBack; goBack = function () { const st = steps[currentIndex];
         if (st && st.id === 'recap') { const v = steps.findIndex((x) => x.id === 'visitStart'); if (v > -1) { goTo(v); return; } }
         return gbV.apply(this, arguments); }; }
-    SPEAK.visitStart = () => L2('At the visit: first, give the medical team their page. Then ask the doctor if it’s OK to record. Then tap Record. After that, go through your questions.', 'Au rendez-vous : d’abord, donnez sa page à l’équipe médicale. Puis demandez au médecin si vous pouvez enregistrer. Puis touchez Enregistrer. Ensuite, passez vos questions.');
+    SPEAK.visitStart = () => L2('At the visit: first, give the medical team their page and say: I have a few questions. They’re at the top of this page. Could we start with those? Then ask the doctor if it’s OK to record. Then tap Record. After that, go through your questions.', 'Au rendez-vous : d’abord, donnez sa page à l’équipe médicale et dites : J’ai quelques questions. Elles sont en haut de cette page. Est-ce qu’on peut commencer par celles-là ? Puis demandez au médecin si vous pouvez enregistrer. Puis touchez Enregistrer. Ensuite, passez vos questions.');
     if (typeof EXPLAIN === 'object') EXPLAIN.visitStart = SPEAK.visitStart;
 
     // =====================================================================
@@ -10820,7 +10821,7 @@
       const rec = isRecording, started = rec || recordSeconds > 0;
       const st = (n) => rec ? (n < 4 ? 'done' : 'now') : started ? (n === 3 ? 'now' : n < 3 ? 'done' : '') : (n === 3 ? 'now' : '');
       const steps4 = [
-        [1, 'steth', L2('Give the doctor their page', 'Donnez sa page au médecin'), L2('Printed, or show it on this screen.', 'Imprimée, ou montrez-la sur cet écran.')],
+        [1, 'steth', L2('Give the doctor their page', 'Donnez sa page au médecin'), L2('Printed, or on this screen. Say: “I have a few questions. They’re at the top of this page. Could we start with those?”', 'Imprimée, ou sur cet écran. Dites : « J’ai quelques questions. Elles sont en haut de cette page. Est-ce qu’on peut commencer par celles-là ? »')],
         [2, 'hand', L2('Ask if you can record', 'Demandez si vous pouvez enregistrer'), L2('“Is it OK if I record this, so I remember?”', '« Est-ce que je peux enregistrer, pour m’en souvenir ? »')],
         [3, 'mic', L2('Tap Record', 'Touchez Enregistrer'), L2('Once the doctor says yes.', 'Quand le médecin a dit oui.')],
         [4, 'check', L2('Go through your questions', 'Passez vos questions'), L2('Tick each one when it’s answered.', 'Cochez chacune une fois répondue.')]];
@@ -10839,6 +10840,9 @@
         const wrap = items.firstElementChild; if (!wrap) return;
         const hint = wrap.querySelector('.vs-qhint, .vs-none'); if (hint) hint.remove();
         wrap.querySelectorAll('.vs-say').forEach((x) => x.remove());   // the workflow says it now
+        // Rama, 2 Dec: the handover. The research says a question list works when the doctor uses it, so the patient hands
+        // the page over and asks to start with the questions in the 30-second box. Shown until the recording starts.
+        if (!isRecording && !recordSeconds) wrap.insertAdjacentHTML('afterbegin', `<div class="vs-hand"><p class="vs-hand-h">${L2('Hand the doctor their page and say:', 'Donnez sa page au médecin et dites :')}</p><p class="vs-say">${L2('“I have a few questions. They’re at the top of this page. Could we start with those?”', '« J’ai quelques questions. Elles sont en haut de cette page. Est-ce qu’on peut commencer par celles-là ? »')}</p></div>`);
         const mine = wrap.querySelector('[data-visit="pg-mine"]'); if (mine) mine.outerHTML = myQsTile();
         const tiles = wrap.querySelector('.vs-tiles'); if (tiles && tiles.firstElementChild && tiles.firstElementChild.dataset.myq !== '1') { const q = tiles.querySelector('[data-myq]'); if (q) tiles.prepend(q); }
         const head = [...wrap.querySelectorAll('.vs-qhead')].pop(); if (head) head.innerHTML = `<span>${L2('Your questions and pages', 'Vos questions et vos pages')}</span>`;
@@ -12159,6 +12163,49 @@
     { const lab = document.getElementById('nextNavLabel'), bad = document.getElementById('nextArrowBadge');
       const fitNext = () => { if (!lab || !bad) return; bad.style.display = ''; requestAnimationFrame(() => { if (lab.scrollWidth > lab.clientWidth + 1) bad.style.display = 'none'; }); };
       if (lab) { new MutationObserver(fitNext).observe(lab, { childList: true, characterData: true, subtree: true }); window.addEventListener('resize', fitNext); fitNext(); } }
+    // ---------- Before you leave (Rama, 2 Dec) ----------
+    // Leaving the visit screen with questions not yet ticked: show them once, so the patient can ask before walking out.
+    // Tapping one ticks it. "Ask now" stays on the visit; "Carry on" goes to the summary, where the recording ticks the
+    // ones that were answered anyway.
+    function leaveCheck(go) {
+      const qs = allQs(), open = qs.filter((q) => !qAsked[q]).sort((a, b) => (qPrio.includes(b) ? 1 : 0) - (qPrio.includes(a) ? 1 : 0));
+      if (!qs.length || !open.length) return false;
+      let el = document.getElementById('leaveChk');
+      if (!el) {
+        el = document.createElement('div'); el.id = 'leaveChk'; el.className = 'chat-pick';
+        document.getElementById('appContainer').appendChild(el);
+        el.addEventListener('keydown', (e) => { if (e.key === 'Escape') el.classList.remove('open'); });
+      }
+      const row = (q) => `<li><button type="button" data-lq="${esc(q)}" aria-pressed="false" class="tactile-btn vs-q"><span class="vs-box" aria-hidden="true"></span><span class="vs-qt" data-notr>${qPrio.includes(q) ? '★ ' : ''}${esc(q)}</span></button></li>`;
+      const draw = () => {
+        const left = open.filter((q) => !qAsked[q]).length;
+        el.innerHTML = `<div class="cp-card" role="dialog" aria-modal="true" aria-labelledby="lcTitle">
+            <p id="lcTitle" class="cp-title">${L2('Before you leave', 'Avant de partir')}</p>
+            <p class="cp-sub">${left ? L2(`${left} of your ${qs.length} questions ${left > 1 ? 'aren’t' : 'isn’t'} ticked yet. Ask the doctor now, or tap any that were answered.`, `${left} de vos ${qs.length} questions ${left > 1 ? 'ne sont pas cochées' : 'n’est pas cochée'}. Demandez au médecin maintenant, ou touchez celles qui ont eu une réponse.`) : L2('All your questions are ticked.', 'Toutes vos questions sont cochées.')}</p>
+            <ul class="vs-qs" style="max-height:40vh;overflow-y:auto">${open.map(row).join('')}</ul>
+            ${recordSeconds > 0 ? `<p class="cp-note">${L2(`After the visit, ${helperName()} also checks the recording and ticks the ones that were answered.`, `Après la visite, ${helperName()} vérifie aussi l’enregistrement et coche celles qui ont eu une réponse.`)}</p>` : ''}
+            <button type="button" class="cp-btn" data-lc="stay" style="justify-content:center"><b>${L2('Ask now', 'Demander maintenant')}</b></button>
+            <button type="button" class="cp-close" data-lc="go">${left ? L2('Carry on to the summary', 'Continuer vers le résumé') : L2('Go to the summary', 'Aller au résumé')}</button>
+          </div>`;
+        el.querySelectorAll('[data-lq]').forEach((b) => { const q = b.dataset.lq, on = !!qAsked[q]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('.vs-box').innerHTML = on ? WHI('check', 20) : ''; });
+        if (typeof applyLang === 'function') applyLang(el);
+      };
+      el.onclick = (e) => {
+        const lq = e.target.closest('[data-lq]');
+        if (lq) { const q = lq.dataset.lq; setAsked(q, !qAsked[q]); saveQA(); saveAll(); draw(); const b = el.querySelector(`[data-lq="${CSS.escape(q)}"]`); if (b) b.focus(); return; }
+        const a = e.target.closest('[data-lc]');
+        if (a && a.dataset.lc === 'stay') { el.classList.remove('open'); if (steps[currentIndex].mode === 'visitStart') { renderList(); applyLang(); } }
+        else if (a && a.dataset.lc === 'go') { el.classList.remove('open'); go(); }
+      };
+      draw(); el.hidden = false; el.classList.add('open');
+      const f = el.querySelector('[data-lq], .cp-close'); if (f) f.focus();
+      return true;
+    }
+    { const gnL = goNext; goNext = function () {
+        const st = steps[currentIndex], args = arguments, self = this;
+        if (st && st.id === 'visitStart') { try { if (leaveCheck(() => gnL.apply(self, args))) return; } catch (e) { console.error('Before-you-leave check', e); } }
+        return gnL.apply(this, arguments); }; }
+
     // everything is drawn and sized: show the page (two frames, so the browser has laid it out first)
     requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.classList.remove('wh-boot'); setTimeout(() => { const sp = document.getElementById('whSplash'); if (sp) sp.remove(); }, 400); }));
   </script>
