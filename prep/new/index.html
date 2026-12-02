@@ -8711,7 +8711,7 @@
       try {
         const blob = await H().set({ margin: [0.5, 0.5, 0.55, 0.5], filename: name, image: { type: 'jpeg', quality: 0.95 },
           html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
-          pagebreak: { mode: ['css', 'legacy'], avoid: ['li', 'h2', 'tr', '.glance', '.key', '.sec.keep', 'p'] } }).from(host.firstElementChild).outputPdf('blob');
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['li', 'h2', 'tr', '.glance', '.gl30', '.key', '.sec.keep', 'p'] } }).from(host.firstElementChild).outputPdf('blob');
         return new File([blob], name, { type: 'application/pdf' });
       } finally { host.remove(); }
     }
@@ -10515,7 +10515,7 @@
       const box = document.querySelector('#fullDoctorModal .space-y-3'); if (!box) return;
       const byN = new Map(allQs().map((q) => [qNorm(q), q])); if (!byN.size) return;
       box.querySelectorAll('li').forEach((li) => {
-        if (li.dataset.q) return;
+        if (li.dataset.q || li.closest('.gl30')) return;   // the 30-second box only points to the questions; they're ticked in the full list
         const q = byN.get(qNorm(li.textContent)); if (!q) return;
         li.dataset.q = q; li.classList.add('qa-li'); li.setAttribute('role', 'button'); li.tabIndex = 0;
         qaPaint(li, q);
@@ -11982,6 +11982,51 @@
     const putAfterMatters = (h, add) => { if (!add) return h; const has = !!tidyT(SID('matters').answer || ''); let i = h.indexOf('<h2>'); if (has && i > 0) i = h.indexOf('<h2>', i + 4); return i > 0 ? h.slice(0, i) + add + h.slice(i) : h; };
     { const dpS = doctorPage; doctorPage = function () { return putAfterMatters(dpS(), sinceBlock(true)); }; }
     { const ppS = patientPage; patientPage = function () { return putAfterMatters(ppS(), sinceBlock(false)); }; }
+
+    // ---------- The 30-second box (Rama, 2 Dec) ----------
+    // Research on question lists: they work when the doctor actually uses them in the room. A doctor with a few minutes
+    // reads a box, not a page. So the medical team's page opens with: why they're here, the top 3 questions, how they've
+    // been since the last visit, medicines and allergies. Everything else stays below, unchanged.
+    function glance30() {
+      const fr = lang === 'fr', rows = [];
+      const reason = tidyT(SID('concerns').answer || '');
+      if (reason) { const first = (reason.match(/^.{20,}?[.!?](\s|$)/) || [reason])[0].trim(); rows.push([fr ? 'Raison' : 'Here for', `<p>${esc(reason.length > 160 ? first : reason)}</p>`]); }
+      const qs = allQs();
+      if (qs.length) {
+        const more = qs.length - 3;
+        rows.push([fr ? 'Questions principales' : 'Top questions', `<ol>${qs.slice(0, 3).map((q) => `<li>${star(q)}${esc(docT(q))}</li>`).join('')}</ol>${more > 0 ? `<p class="gl30-more">${fr ? `+ ${more} autre${more > 1 ? 's' : ''} plus bas` : `+ ${more} more below`}</p>` : ''}`]);
+      }
+      try {
+        const cks = sinceLast(), last = cks[cks.length - 1], lv = lastVisit(), bits = [];
+        if (last) {
+          // how bad each answer is: for counts (falls, blood) more is worse; for the rest 0 = hard
+          const bad = (k) => CK_BANK[k].count ? ckAns(last)[k] : 2 - ckAns(last)[k];
+          const keys = (last.keys || Object.keys(ckAns(last))).filter((k) => CK_BANK[k] && ckAns(last)[k] !== undefined)
+            .sort((a, b) => bad(b) - bad(a));   // the hardest first, so a problem is seen before "good"
+          const when = new Date(last.at).toLocaleDateString(fr ? 'fr-CA' : 'en-CA', { month: 'short', day: 'numeric' });
+          if (keys.length) bits.push(`${fr ? `Suivi du ${esc(when)} : ` : `Check-in ${esc(when)}: `}${keys.map((k) => `${esc(CK_BANK[k].s[fr ? 1 : 0])} <b>${esc(ckWord(k, ckAns(last)[k]).toLowerCase())}</b>`).join(', ')}`);
+        }
+        const nMed = lv && lv.meds ? lv.meds.length : 0;
+        if (nMed) bits.push(fr ? `${nMed} changement${nMed > 1 ? 's' : ''} de médicaments à la dernière visite (plus bas)` : `${nMed} medicine change${nMed > 1 ? 's' : ''} at the last visit (below)`);
+        if (bits.length) rows.push([fr ? 'Depuis la dernière visite' : 'Since last visit', bits.map((b) => `<p>${b}</p>`).join('')]);
+      } catch (e) { console.warn('30-second box: check-ins', e); }
+      const meds = medsList.length ? medsList.map((m) => docT(m.name)).filter(Boolean) : items(docT(SID('meds').answer)).map(short);
+      rows.push([fr ? 'Médicaments' : 'Medicines', meds.length ? `<p>${esc(meds.slice(0, 8).join(', '))}${meds.length > 8 ? (fr ? ` + ${meds.length - 8} autres plus bas` : ` + ${meds.length - 8} more below`) : ''}</p>` : `<p>${fr ? 'Aucun indiqué' : 'None listed'}</p>`]);
+      const alg = items(docT(SID('allergies').answer)).map(short);
+      rows.push([fr ? 'Allergies' : 'Allergies', `<p>${alg.length ? esc(alg.join(', ')) : (fr ? 'Non indiquées' : 'Not given')}</p>`]);
+      // the box is only worth it with a reason or questions; otherwise the page already is short
+      if (!reason && !qs.length) return '';
+      return `<section class="gl30" aria-label="${fr ? 'En bref' : 'At a glance'}"><p class="gl30-h">${fr ? 'En bref · 30 secondes' : 'At a glance · 30 seconds'}</p><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></section>`;
+    }
+    { const dpG = doctorPage; doctorPage = function () { let box = ''; try { box = glance30(); } catch (e) { console.error('30-second box not drawn', e); } return putFirst(dpG(), box); }; }
+    { const st = document.createElement('style'); st.textContent = `
+      .pg .gl30 { border: 3px solid #1E2634; border-radius: 12px; padding: 10px 14px 6px; margin: 10px 0 8px; background: #FFFDF8; break-inside: avoid; page-break-inside: avoid; }
+      .pg .gl30-h { margin: 0 0 6px; font-size: .8em; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #3B5E42; }
+      .pg .gl30 dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; }
+      .pg .gl30 dt { font-weight: 800; color: #1E2634; }
+      .pg .gl30 dd { margin: 0; } .pg .gl30 dd p { margin: 0 0 3px; } .pg .gl30 ol { margin: 0; padding-left: 1.4em; list-style: decimal; } .pg .gl30 li { margin: 0 0 3px; font-weight: 700; }
+      .pg .gl30-more { font-size: .9em; color: #425268; }
+      @media (max-width: 420px) { .pg .gl30 dl { grid-template-columns: 1fr; gap: 2px; } .pg .gl30 dd { margin-bottom: 6px; } }`; document.head.appendChild(st); }
 
     { const st = document.createElement('style'); st.textContent = `
       #homePulse { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
