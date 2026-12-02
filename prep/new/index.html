@@ -4234,6 +4234,8 @@
           if (/^(keep|leave it|don't|do not|garde|laisse)\b/.test(low)) { reviewPick(false); return; }
           if (/\b(repeat|say (that|it) again|again|what|pardon|sorry|répète)\b/.test(low)) { const it = reviewQ.items[reviewQ.i]; if (it) say(document.getElementById('samClarifyPrompt').textContent.replace(/^[^:]+:\s*/, ''), true); return; }
           if (/\b(take (it|that) out|remove|delete|wrong|not part|talking to you|responding to you)\b/.test(low)) { reviewPick(true); return; }
+          reviewQ.miss = (reviewQ.miss || 0) + 1;
+          if (reviewQ.miss >= 2) { reviewQ.miss = 0; showToast(L2('Kept as you said it. You can change it later.', 'Gardé tel quel. Vous pourrez le changer plus tard.')); reviewPick('\u0000keep'); return; }
           say(L2('Say yes, something else, or leave it. Or tap a button.', 'Dites oui, autre chose, ou laisser. Ou touchez un bouton.'), true); return; }
         return hR.apply(this, arguments); }; }
 
@@ -6004,23 +6006,56 @@
       }
       return out;
     }
+    // ---- Pierre's run, 1 Dec: voice turned "2 pills" into 22 and the strength into "21125 mg", and the doctor's page printed it.
+    // Numbers that can't be right for one pill are never saved: Reid asks again.
+    const spokenDose = (t) => String(t || '').replace(/(\d+)\s*(?:over|slash|by|sur)\s*(\d+)/gi, '$1/$2').replace(/\b(\d{2,3})\s+(\d{2,3})\s*(mg|milligrams?)\b/gi, (m, a, b, u) => (+a > +b ? a + '/' + b : b + '/' + a) + ' ' + u);
+    function strengthOk(amount, unit) {
+      const parts = String(amount || '').split('/').map((x) => parseFloat(String(x).replace(',', '.')));
+      if (!parts.length || parts.some((x) => !(x > 0))) return true;
+      const u = lc(unit || 'mg'), max = u === 'g' ? 5 : u === 'mcg' ? 5000 : u === 'ml' ? 100 : (u === 'mg' || !u) ? 1000 : Infinity;
+      return parts.every((x) => x <= max);
+    }
+    function pillsOk(n) {   // 22 -> 2 (a doubled word), 9 -> doubtful
+      if (Number.isInteger(n) && n >= 11 && /^(\d)\1$/.test(String(n))) return Number(String(n)[0]);
+      return n > 6 ? null : n;
+    }
+    function fixDoses(list) { const bad = []; const ok = list.filter((x) => { const n = pillsOk(x.n); if (n == null) { bad.push(x); return false; } x.n = n; return true; }); return { ok, bad }; }
+    const hm12 = (t) => { const [h, m] = t.split(':').map(Number); return ((h % 12) || 12) + (m ? ':' + String(m).padStart(2, '0') : '') + (lang === 'fr' ? '' : h < 12 ? ' AM' : ' PM'); };
+    // "one pill at 7, 11, 3 and 7" -> 7 AM, 11 AM, 3 PM, 7 PM: a list of hours runs through the day in order
+    function parseTimeList(t0) {
+      const t = lc(String(t0 || '')).replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/g, (w) => String({ one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 }[w]));
+      const m = /\b(?:at|à)\s+(\d{1,2}(?:[:h]\d{2})?(?:\s*(?:a\.?m\.?|p\.?m\.?))?(?:\s*(?:,|and|et|then|puis)\s*(?:at\s+)?\d{1,2}(?:[:h]\d{2})?(?:\s*(?:a\.?m\.?|p\.?m\.?))?)+)/.exec(t); if (!m) return [];
+      const cnt = /(\d+(?:\.5)?|half)\s*(?:pills?|tablets?|capsules?|comprimés?)/.exec(t.slice(0, m.index + 1)), n = cnt ? (cnt[1] === 'half' ? 0.5 : Number(cnt[1])) : 1;
+      const out = []; let prev = -1;
+      m[1].split(/\s*(?:,|and|et|then|puis)\s*(?:at\s+)?/).forEach((x) => { const q = /(\d{1,2})(?:[:h](\d{2}))?\s*(a|p)?/.exec(x); if (!q) return;
+        let h = Number(q[1]); const mi = Number(q[2] || 0); if (h > 23 || mi > 59) return;
+        if (q[3] === 'p' && h < 12) h += 12; else if (q[3] === 'a' && h === 12) h = 0;
+        else if (!q[3] && h < 12) { if (prev < 0 ? h >= 1 && h <= 4 : h * 60 + mi <= prev) h += 12; }
+        prev = h * 60 + mi; const k = `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`; if (!out.some((y) => y.t === k)) out.push({ t: k, n }); });
+      return out.length > 1 ? out : [];
+    }
     function medTake(text) {   // whatever was said or typed, for the stage we're on
       const t = text.trim(); if (!t) return;
       const d = medDraft;
       if (d.stage === 'name' || d.stage === 'list') {
         const p = medParse(t); if (!p.name && !p.dose) return;
         if (d.stage === 'list') { medDraft = blankMed(); }
-        if (p.dose) { const sd = splitDose(p.dose); if (sd && sd.unit) { medDraft.amount = sd.amount; medDraft.unit = sd.unit; } }
-        const ts = parseTimes(t); if (ts.length) medDraft.doses = ts;
+        if (p.dose) { const sd = splitDose(spokenDose(p.dose)); if (sd && sd.unit && strengthOk(sd.amount, sd.unit)) { medDraft.amount = sd.amount; medDraft.unit = sd.unit; } }
+        const ts = fixDoses(parseTimes(t)).ok; if (ts.length) medDraft.doses = ts;
         const nm0 = p.name.replace(/\s(at|à|@)\s.*$/i, '').replace(/\b\d.*$/, '').trim(); if (nm0) { medSetName(nm0); medDraft.heard = t.replace(/[.,]+$/, '').trim(); } else if (!medDraft.name) return;
         if (!medKnown(medDraft.name)) { medDraft.stage = 'name'; const dd = medDraft; medCheck(() => { if (medDraft === dd) medGo(dd.amount ? 'sched' : 'dose'); }); return; }
         if (medDraft.sugg.length) { medDraft.stage = 'name'; renderList(); applyLang(); say(L2('Did you mean ', 'Vouliez-vous dire ') + medDraft.sugg[0].name + '?', lang === 'fr'); return; }
         medGo(medDraft.amount ? 'sched' : 'dose'); return;
       }
-      if (d.stage === 'dose') { const sd = splitDose(medParse(t).dose || t); if (sd) { d.amount = sd.amount; if (sd.unit) d.unit = sd.unit; } else d.doseNote = t; const ts = parseTimes(t); if (ts.length) d.doses = ts; medGo('sched'); return; }
-      if (d.stage === 'sched') { let ts = parseTimes(t); if (!ts.length) ts = parseTimesLoose(t); if (/when needed|as needed|au besoin/i.test(t)) d.prn = true;
-        if (!ts.length && !d.prn) { say(L2('Say a time, like 8 AM or 9 at night. Or tap the time.', 'Dites une heure, comme 8 h ou 21 h. Ou touchez l’heure.')); return; }
-        if (ts.length) { ts.forEach((x) => { d.doses = d.doses.filter((y) => y.t !== x.t).concat(x); }); d.doses = sortDoses(d.doses); renderList(); applyLang(); say(L2('Added. Any other time? Or say done.', 'Ajouté. Une autre heure ? Ou dites terminé.')); } }
+      if (d.stage === 'dose') { const t2 = spokenDose(t), sd = splitDose(medParse(t2).dose || t2);
+        if (sd && !strengthOk(sd.amount, sd.unit || d.unit)) { d.amount = ''; renderList(); applyLang(); say(L2('I heard ', 'J’ai entendu ') + sd.amount + ' ' + (sd.unit || d.unit || 'mg') + L2('. That’s too much for one pill. Say it again, like 100 over 25, or type it.', '. C’est trop pour un comprimé. Redites-le, comme 100 sur 25, ou écrivez-le.'), true); return; }
+        if (sd) { d.amount = sd.amount; if (sd.unit) d.unit = sd.unit; } else d.doseNote = t; const ts = fixDoses(parseTimes(t)).ok; if (ts.length) d.doses = ts; medGo('sched'); return; }
+      if (d.stage === 'sched') { let ts = parseTimeList(t); if (!ts.length) ts = parseTimes(t); if (!ts.length) ts = parseTimesLoose(t); if (/when needed|as needed|au besoin/i.test(t)) d.prn = true;
+        if (!ts.length && !d.prn) { d.miss = (d.miss || 0) + 1; say(d.miss > 1 ? L2('Tap the time on the screen, or say next.', 'Touchez l’heure à l’écran, ou dites suivant.') : L2('Say how many and when, like one pill at 7, 11 and 3.', 'Dites combien et quand, comme un comprimé à 7 h, 11 h et 15 h.')); return; }
+        const fx = fixDoses(ts); d.miss = 0;
+        fx.ok.forEach((x) => { d.doses = d.doses.filter((y) => y.t !== x.t).concat(x); }); d.doses = sortDoses(d.doses); renderList(); applyLang();
+        if (fx.bad.length) { say(L2('I heard ', 'J’ai entendu ') + fx.bad[0].n + L2(' pills at ', ' comprimés à ') + hm12(fx.bad[0].t) + L2('. That seems like a lot. How many pills at ', '. Ça semble beaucoup. Combien de comprimés à ') + hm12(fx.bad[0].t) + '?'); return; }
+        if (fx.ok.length) say(L2('Got it: ', 'Noté : ') + d.doses.map((x) => (x.n !== 1 ? x.n + ' ' + L2('at', 'à') + ' ' : '') + hm12(x.t)).join(', ') + L2('. Say next if that’s all.', '. Dites suivant si c’est tout.')); }
     }
     function medNext() {   // Next button / "next": true if it was handled on this page
       const inp = document.getElementById('medInput'), d = medDraft;
@@ -6028,7 +6063,8 @@
       if (d.stage === 'name') { if (d.checking) return true;
         if (inp && inp.value.trim() && (inp.value.trim() !== d.name || d.checkedFor !== d.name)) { const v = inp.value.trim(); d.checkedFor = v; if (v === d.name && d.edit > -1 && medKnown(v)) { medGo('dose'); return true; } medTake(v); return true; }
         if (d.name) { medGo('dose'); return true; } if (medsList.length) { medDraft = blankMed(); medGo('list'); return true; } return false; }
-      if (d.stage === 'dose') { const a = document.getElementById('medAmount'); if (a && a.value.trim()) d.amount = a.value.trim().replace(/\s+/g, ''); if (!d.amount && !d.doseNote) d.doseNote = 'Not sure'; medGo('sched'); return true; }
+      if (d.stage === 'dose') { const a = document.getElementById('medAmount'); if (a && a.value.trim()) d.amount = a.value.trim().replace(/\s+/g, '');
+        if (d.amount && !strengthOk(d.amount, d.unit)) { say(L2('That’s too much for one pill. Check the number on the label.', 'C’est trop pour un comprimé. Vérifiez le nombre sur l’étiquette.'), true); return true; } if (!d.amount && !d.doseNote) d.doseNote = 'Not sure'; medGo('sched'); return true; }
       if (d.stage === 'sched') { addPending(); medGo('freq'); return true; }
       if (d.stage === 'freq') { medGo('food'); return true; }
       if (d.stage === 'food') { medSave(); return true; }
@@ -6656,7 +6692,8 @@
     { const gnC = goNext; goNext = function () {
         const a = currentIndex, pa = partOf(steps[a]);
         // a spoken name comes back as "Rama." — keep just the name, so it never reads "Outstanding, Rama.!" (Rama, 25 Nov)
-        const cleanName = () => { const n = steps[a]; if (n.id === 'name' && typeof n.answer === 'string') n.answer = n.answer.replace(/[\s.,!?;:]+$/, '').replace(/^\s*(my name is|i am|i'm|je m'appelle|je suis)\s+/i, ''); };
+        const cleanName = () => { const n = steps[a]; if (n.id === 'name' && typeof n.answer === 'string') { const all = n.answer.split(/\b(?:my name is|my name's|je m'appelle)\s+/i).map((x) => x.trim()).filter(Boolean); if (all.length > 1) n.answer = all[all.length - 1]; }
+          n.answer = n.answer.replace(/[\s.,!?;:]+$/, '').replace(/^\s*(my name is|i am|i'm|je m'appelle|je suis)\s+/i, ''); };
         cleanName(); const r = gnC.apply(this, arguments); cleanName();
         const b = currentIndex, pb = partOf(steps[b]);
         if (b > a && pa && pb && pa !== pb && pa.k !== 'start' && !phaseEndAt(b)) cheer(pa);
@@ -8097,11 +8134,11 @@
       const n = (x) => (x == null ? null : (W[x] != null ? W[x] : parseInt(x, 10)));
       const w = '(\\d+|' + Object.keys(W).join('|') + ')';
       let hit = false, m;
-      if ((m = s.match(new RegExp(w + "\\s*(?:feet|foot|ft|'|pieds?)\\s*" + w + '?')))) { AB.hu = 'ft'; AB.ft = String(n(m[1])); AB.inch = m[2] ? String(n(m[2])) : ''; hit = true; }
+      if ((m = s.match(new RegExp(w + "\\s*(?:feet|foot|ft|'|pieds?)\\s*" + w + '?')))) { AB.hu = 'ft'; AB.ft = String(n(m[1])); AB.inch = m[2] && n(m[2]) < 12 ? String(n(m[2])) : ''; hit = true; }
       else if ((m = s.match(/(\d)\s*(?:m|mètres?|metres?)\s*(\d{1,2})/))) { AB.hu = 'cm'; AB.cm = String(+m[1] * 100 + +m[2]); hit = true; }
       else if ((m = s.match(/(\d{2,3})\s*(?:cm|centim)/))) { AB.hu = 'cm'; AB.cm = m[1]; hit = true; }
-      if ((m = s.match(/(\d{2,3})\s*(?:pounds?|lbs?|livres?)/))) { AB.wu = 'lb'; AB.lb = m[1]; hit = true; }
-      else if ((m = s.match(/(\d{2,3})\s*(?:kilos?|kg|kilograms?|kilogrammes?)/))) { AB.wu = 'kg'; AB.kg = m[1]; hit = true; }
+      if ((m = s.match(/(\d{2,3})\s*(?:pounds?|lbs?|livres?)/)) && +m[1] >= 60) { AB.wu = 'lb'; AB.lb = m[1]; hit = true; }
+      else if ((m = s.match(/(\d{2,3})\s*(?:kilos?|kg|kilograms?|kilogrammes?)/)) && +m[1] >= 25) { AB.wu = 'kg'; AB.kg = m[1]; hit = true; }
       const sa = s.replace(/\b(?:(?:a|an|une?)\s+)?(?:man|woman|male|female|homme|femme|non[- ]?binary)\b/g, ' ').replace(/\s+/g, ' ');   // "I'm a man, 86" → the age still counts
       if ((m = sa.match(/(\d{1,3})\s*(?:years?|yrs?|ans|an)\b/)) || (m = sa.match(/^\s*(?:i'm|i am|j'ai|je suis)?\s*(\d{2,3})\b(?!\s*(?:feet|foot|ft|cm|m\b|pounds?|lbs?|kilos?|kg|livres?))/))) { const a = +m[1]; if (a > 0 && a <= 120) { AB.age = String(a); hit = true; } }
       if (/\b(prefer not|rather not|don'?t want to say|préfère ne pas|pas le dire)\b/.test(s)) { AB.sex = 'none'; AB.sexOther = ''; hit = true; }
@@ -8339,7 +8376,7 @@
         if (f === 2 && nums.length) { const a = nums[nums.length - (nums.length > 1 && nums[nums.length - 1] < 12 && nums[nums.length - 2] >= 3 && nums[nums.length - 2] <= 7 ? 2 : 1)];
           if (a >= 100 && a <= 230) { AB.hu = 'cm'; AB.cm = String(a); set = true; }
           else if (a >= 3 && a <= 7) { AB.hu = 'ft'; AB.ft = String(a); const i = nums[nums.indexOf(a) + 1]; AB.inch = i != null && i < 12 ? String(i) : '0'; set = true; } }
-        if (f === 3 && v >= 20 && v <= 500) { if (AB.wu === 'kg') AB.kg = String(v); else AB.lb = String(v); set = true; }
+        if (f === 3 && v >= (AB.wu === 'kg' ? 25 : 60) && v <= 500) { if (AB.wu === 'kg') AB.kg = String(v); else AB.lb = String(v); set = true; }
         if (f === 1 && abHeard(t)) set = true;
         if (set) { abSave(); abAsk = abFirstEmpty(); renderList(); applyLang(); say(L2('Done. Your ', 'C’est fait. Votre ') + NAMES[f] + L2(' is changed. ', ' est changé. ') + (abAsk < 4 ? AB_Q[abAsk]() : L2('Say next, or change something else.', 'Dites suivant, ou changez autre chose.'))); return; }
         abAsk = f; renderList(); applyLang(); say(L2('Okay, your ', 'D’accord, votre ') + NAMES[f] + '. ' + AB_Q[f]()); return;   // named it without the new value: ask for it
@@ -8353,7 +8390,7 @@
         if (n[0] >= 100 && n[0] <= 230) { AB.hu = 'cm'; AB.cm = String(n[0]); ok = true; }
         else if (n[0] >= 3 && n[0] <= 7) { AB.hu = 'ft'; AB.ft = String(n[0]); AB.inch = n[1] != null && n[1] < 12 ? String(n[1]) : '0'; ok = true; }
       }
-      if (abAsk === 3 && n[0] >= 20 && n[0] <= 500) { if (AB.wu === 'kg') AB.kg = String(n[0]); else AB.lb = String(n[0]); ok = true; }
+      if (abAsk === 3 && n[0] >= (AB.wu === 'kg' ? 25 : 60) && n[0] <= 500) { if (AB.wu === 'kg') AB.kg = String(n[0]); else AB.lb = String(n[0]); ok = true; }
       if (!ok) { say(L2('Sorry, I didn’t catch that. Is it your age, gender, height or weight you want to change?', 'Désolé, je n’ai pas compris. Voulez-vous changer votre âge, votre genre, votre taille ou votre poids ?')); return; }
       abSave(); abAskNext();
     }; }
@@ -9618,7 +9655,7 @@
       // place: "at Toronto Western", "in the clinic on Bayview" (never a time), or the whole answer when asked
       const pm = /\b(?:at|in|à|au)\s+((?:the\s+)?[a-zà-ÿ][a-zà-ÿ0-9' .-]{2,60})/i.exec(rest);
       if (pm && !/^\d/.test(pm[1]) && !/^(the\s+)?(morning|afternoon|evening|night|matin|après-midi|soir)\b/i.test(pm[1])) { const v = pm[1].replace(/^the\s+/i, '').trim().replace(/\b\w/g, (c) => c.toUpperCase()); afPut('where', v); got.push(v); }
-      else if (!got.length && (ask === 'who' || ask === 'where') && !AF_META.test(low)) { const v = String(raw).trim().replace(/[.!?]+$/, ''); afPut(ask, ask === 'who' ? v.replace(/^(dr\.?|doctor)\s+/i, 'Dr. ') : v); got.push(v); }
+      else if (!got.length && (ask === 'who' || ask === 'where') && !AF_META.test(low) && !/^(correct|yes|yeah|yep|ok|okay|right|sure|no|nope|that's right|oui|non|d'accord)[.!]?$/.test(low)) {   /* Pierre, 1 Dec: "Correct" was saved as the clinic */ const v = String(raw).trim().replace(/[.!?]+$/, ''); afPut(ask, ask === 'who' ? v.replace(/^(dr\.?|doctor)\s+/i, 'Dr. ') : v); got.push(v); }
       if (!got.length && ask === 'time' && ++afMiss >= 2) { afMiss = 0; say(L2('No problem. Say skip to leave the time blank, or tap the time box.', 'Pas de souci. Dites passer pour laisser l’heure vide, ou touchez la case.'), true); return; }
       if (got.length) afMiss = 0;
       if (!got.length) { say(ask === 'day' ? L2('Sorry, I didn’t get the date. Say it like December 14th, or tap the date box.', 'Désolé, je n’ai pas compris la date. Dites par exemple 14 décembre, ou touchez la case.') : ask === 'time' ? L2('Sorry, I didn’t get the time. Say it like 2:30 PM.', 'Désolé, je n’ai pas compris l’heure. Dites par exemple 14 h 30.') : afPrompt(), true); return; }
@@ -9750,8 +9787,11 @@
     function condAdd(raw) {
       const add = String(raw || '').split(/[,.;]\s|[,;\n]|\band\b|\bet\b|\bplus\b/i).map(condTidy).filter((x) => x.length > 1 && x.split(/\s+/).length <= 6);
       if (!add.length) return [];
-      const cur = condList(), out = cur.slice(); add.forEach((x) => { if (!out.some((y) => sugLc(y) === sugLc(x))) out.push(x); });
-      condSet(out); return add;
+      const cur = condList(), out = cur.slice(), fresh = []; condAdd.dups = [];
+      add.forEach((x) => { if (out.some((y) => sugLc(y) === sugLc(x))) { condAdd.dups.push(x); return; } out.push(x); fresh.push(x); });
+      // Pierre, 1 Dec: "Cancer" landed beside "Bladder cancer" and "Prostate cancer". A bare word that a fuller entry already covers is dropped.
+      const tidy = out.filter((x) => !out.some((y) => y !== x && sugLc(y).endsWith(' ' + sugLc(x))));
+      condSet(tidy); return fresh.filter((x) => tidy.includes(x));
     }
     const condSuggest = (q) => { const t = String(q || '').trim(), have = condList().map(sugLc), all = CONDS.map(condName).filter((x) => !have.includes(sugLc(x)));
       return (t ? all.filter((x) => sugHit(x, t)) : all).slice(0, 8); };
@@ -9798,7 +9838,7 @@
         if (document.activeElement && document.activeElement.id === 'condAdd') {   // speaking into the box: each condition said becomes its own line, not one long line (Rama, 27 Nov)
           if (low.split(/\s+/).length > 14 || /\?$/.test(String(t).trim())) return hC.apply(this, arguments);
           const box = document.activeElement, prior = box.value.trim(), got = condAdd((prior ? prior + ', ' : '') + String(t).replace(/^(add|ajoute)\s+/i, ''));
-          if (!got.length) return hC.apply(this, arguments);
+          if (!got.length) { if ((condAdd.dups || []).length) { box.value = ''; renderList(); applyLang(); say(condAdd.dups.join(L2(' and ', ' et ')) + L2(' is already on your list. Say another, or say next.', ' est déjà sur la liste. Dites-en un autre, ou dites suivant.'), true); return; } return hC.apply(this, arguments); }
           box.value = ''; renderList(); applyLang(); const nb = document.getElementById('condAdd'); if (nb) nb.focus();
           setCompanionState('captured'); listAck(got); return; }
         if (/\b(clear|erase|delete|wipe|empty|start over|efface|supprime)\b/.test(low) && /\b(all|everything|them|list|answer|box|tout)\b/.test(low)) { condSet([]); renderList(); applyLang(); say(L2('Cleared. Say your conditions, or say none.', 'Effacé. Dites vos problèmes de santé, ou dites aucun.'), true); return; }
@@ -9812,7 +9852,9 @@
         const known = (x) => CONDS.some((c) => { const a = sugLc(c[0]), f = sugLc(c[1]), y = sugLc(condTidy(x)); return y && (y === a || y === f || y.includes(a) || a.includes(y) && y.length > 3); });
         const parts = String(t).replace(/^(add|ajoute)\s+/i, '').split(/[,.;]\s|[,;\n]|\band\b|\bet\b|\bplus\b/i).map((x) => x.trim()).filter(Boolean);
         if (!parts.length || !(asked || parts.every(known))) return hC.apply(this, arguments);
-        const got = condAdd(parts.join(', ')); if (!got.length) return hC.apply(this, arguments);
+        const got = condAdd(parts.join(', '));
+        if (!got.length && (condAdd.dups || []).length) { say(condAdd.dups.join(L2(' and ', ' et ')) + L2(' is already on your list. Say another, or say next.', ' est déjà sur la liste. Dites-en un autre, ou dites suivant.'), true); return; }
+        if (!got.length) return hC.apply(this, arguments);
         renderList(); applyLang(); setCompanionState('captured'); listAck(got);
       }; }
     // Saying several conditions in a row (Rama, 28 Nov: "so slow, and the last one did not go in"): on iPhone Reid's
