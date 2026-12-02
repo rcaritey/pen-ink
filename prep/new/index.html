@@ -6692,8 +6692,8 @@
     { const gnC = goNext; goNext = function () {
         const a = currentIndex, pa = partOf(steps[a]);
         // a spoken name comes back as "Rama." — keep just the name, so it never reads "Outstanding, Rama.!" (Rama, 25 Nov)
-        const cleanName = () => { const n = steps[a]; if (n.id === 'name' && typeof n.answer === 'string') { const all = n.answer.split(/\b(?:my name is|my name's|je m'appelle)\s+/i).map((x) => x.trim()).filter(Boolean); if (all.length > 1) n.answer = all[all.length - 1]; }
-          n.answer = n.answer.replace(/[\s.,!?;:]+$/, '').replace(/^\s*(my name is|i am|i'm|je m'appelle|je suis)\s+/i, ''); };
+        const cleanName = () => { const n = steps[a]; if (n.id === 'name' && typeof n.answer === 'string') { const all = n.answer.split(/\b(?:my name is|my name's|je m'appelle)\s+/i).map((x) => x.trim()).filter(Boolean); if (all.length > 1) n.answer = all[all.length - 1];
+          n.answer = n.answer.replace(/[\s.,!?;:]+$/, '').replace(/^\s*(my name is|i am|i'm|je m'appelle|je suis)\s+/i, ''); } };
         cleanName(); const r = gnC.apply(this, arguments); cleanName();
         const b = currentIndex, pb = partOf(steps[b]);
         if (b > a && pa && pb && pa !== pb && pa.k !== 'start' && !phaseEndAt(b)) cheer(pa);
