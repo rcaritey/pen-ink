@@ -12207,6 +12207,45 @@
         if (st && st.id === 'visitStart') { try { if (leaveCheck(() => gnL.apply(self, args))) return; } catch (e) { console.error('Before-you-leave check', e); } }
         return gnL.apply(this, arguments); }; }
 
+    // ---------- Pilot question: did the doctor use your page? (Rama, 2 Dec) ----------
+    // One tap on the summary screen. Kept with this visit on the device. Sending it to Rama is the person's choice:
+    // a text with just the answer and the date, nothing about their health.
+    const DU_KEY = 'wellheard-docuse';
+    let docUse = ''; try { docUse = localStorage.getItem(DU_KEY) || ''; } catch (e) { /* private mode */ }
+    const DU_OPTS = [['yes', 'Yes', 'Oui'], ['partly', 'Partly', 'En partie'], ['no', 'No', 'Non']];
+    const duWord = (k) => { const o = DU_OPTS.find((x) => x[0] === k); return o ? o[lang === 'fr' ? 2 : 1] : ''; };
+    function drawDocUse() {
+      const st = steps[currentIndex], show = !!st && st.id === 'recap';
+      let el = document.getElementById('docUse');
+      if (!show) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('section'); el.id = 'docUse'; el.className = 'du-card'; el.setAttribute('aria-labelledby', 'duQ'); }
+      if (rcEl.parentNode && el.previousElementSibling !== rcEl) rcEl.after(el);
+      const sms = 'sms:+14164545597?&body=' + encodeURIComponent(L2(`WellHeard pilot: did the doctor use my page? ${duWord(docUse)}. (${isoToday()})`, `Projet pilote WellHeard : le médecin a-t-il utilisé ma page ? ${duWord(docUse)}. (${isoToday()})`));
+      el.innerHTML = `<p id="duQ" class="du-q">${L2('Did the doctor use your page?', 'Le médecin a-t-il utilisé votre page ?')}</p>
+        <div class="du-opts" role="group" aria-labelledby="duQ">${DU_OPTS.map(([k, en, fr]) => `<button type="button" data-du="${k}" aria-pressed="${docUse === k}" class="tactile-btn du-o${docUse === k ? ' on' : ''}">${docUse === k ? WHI('check', 16) : ''}<span>${L2(en, fr)}</span></button>`).join('')}</div>
+        ${docUse ? `<p class="du-thx" role="status">${L2('Thank you. This helps Rama make WellHeard better.', 'Merci. Cela aide Rama à améliorer WellHeard.')}</p>${isComputer() ? '' : `<a class="du-send" href="${sms}">${L2('Text my answer to Rama', 'Texter ma réponse à Rama')}</a>`}` : ''}`;
+      if (typeof applyLang === 'function') applyLang(el);
+    }
+    document.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-du]'); if (!b) return;
+      docUse = docUse === b.dataset.du ? '' : b.dataset.du;
+      try { if (docUse) localStorage.setItem(DU_KEY, docUse); else localStorage.removeItem(DU_KEY); } catch (x) { console.warn('Answer not kept on this device', x); }
+      drawDocUse(); const again = document.querySelector(`[data-du="${b.dataset.du}"]`); if (again) again.focus();
+    });
+    { const drc = drawRecapCard; drawRecapCard = function () { const r = drc.apply(this, arguments); try { drawDocUse(); } catch (e) { console.warn('Pilot question', e); } return r; }; }
+    { const rcsD = renderCurrentStep; renderCurrentStep = function () { const r = rcsD.apply(this, arguments); try { drawDocUse(); } catch (e) { console.warn('Pilot question', e); } return r; }; }
+    { const vnD = visitNow; visitNow = function () { const v = vnD.apply(this, arguments); if (docUse) v.docUsed = docUse; return v; }; }
+    { const snvD = startNewVisit; startNewVisit = function () { const r = snvD.apply(this, arguments); docUse = ''; try { localStorage.removeItem(DU_KEY); } catch (e) { /* private mode */ } return r; }; }
+    { const st = document.createElement('style'); st.textContent = `
+      .du-card { width: 100%; margin: 10px 0; padding: 12px 14px; border-radius: 18px; background: #fff; border: 2px solid #D6CFC0; display: flex; flex-direction: column; gap: 8px; }
+      .du-q { margin: 0; font-size: 17px; font-weight: 800; color: #1E2634; }
+      .du-opts { display: flex; gap: 8px; }
+      .du-o { flex: 1; min-height: 48px; border-radius: 14px; background: #F7F3EA; border: 2px solid #D6CFC0; color: #1E2634; font: inherit; font-size: 16px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+      .du-o.on { background: #E5EFE7; border-color: #3B5E42; color: #1E4627; }
+      .du-thx { margin: 0; font-size: 15px; font-weight: 700; color: #425268; }
+      .du-send { align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; color: #1E4627; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+      .du-o:focus-visible, .du-send:focus-visible { outline: 3px solid #D97706; outline-offset: 2px; }`; document.head.appendChild(st); }
+
     // everything is drawn and sized: show the page (two frames, so the browser has laid it out first)
     requestAnimationFrame(() => requestAnimationFrame(() => { document.documentElement.classList.remove('wh-boot'); setTimeout(() => { const sp = document.getElementById('whSplash'); if (sp) sp.remove(); }, 400); }));
   </script>
