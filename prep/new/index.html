@@ -11797,7 +11797,10 @@
     // the last finished visit (already in the past), if any
     const lastVisit = () => visits.find((v) => v && vWhen(v) <= isoToday() && (v.todo && v.todo.length || v.said || (v.meds && v.meds.length))) || null;
     const sinceLast = () => { const lv = lastVisit(); const from = lv ? new Date(vWhen(lv) + 'T00:00').getTime() : Date.now() - 90 * dayMs; return checkins.filter((c) => c.at >= from).sort((a, b) => a.at - b.at); };
-    const ckRecent = () => checkins.some((c) => Date.now() - c.at < 14 * dayMs);
+    const ckRecent = () => checkins.some((c) => Date.now() - c.at < 7 * dayMs);
+    // Rama, 2 Dec: check-ins only in the week before a booked visit. Research: tracking on its own is dropped within weeks
+    // and rarely read; a few taps right before the visit, shown to the doctor, is what gets used.
+    const ckWindow = () => { const iso = upcomingISO(); return !!iso && daysTo(iso) <= 7; };
 
     // keep the medicine changes with each finished visit, so the next visit can show them
     { const vn = visitNow; visitNow = function () { const v = vn.apply(this, arguments); try { v.meds = (medChanges || []).map((m) => ({ change: m.change, name: m.name, dose: m.dose || '', howOften: m.howOften || '' })); } catch (e) { console.warn('Medicine changes not kept', e); } return v; }; }
@@ -11906,8 +11909,9 @@
         { ok: has('concerns'), en: 'Why you’re going', fr: 'Raison de la visite', go: 'concerns', ic: 'speak' },
         { ok: medsList.length > 0 || has('meds'), en: 'Medicines', fr: 'Médicaments', go: 'meds', ic: 'pill' },
         { ok: chosen().length > 0, en: 'Questions', fr: 'Questions', go: 'ideas', ic: 'help' },
-        { ok: ckRecent(), en: 'Check-in', fr: 'Suivi', ck: true, ic: 'steth' }];
+        { ok: ckRecent(), en: 'Check-in', fr: 'Suivi', ck: true, ic: 'steth' }].filter((x) => !x.ck || ckWindow());
     }
+    const ckOpens = (iso) => new Date(new Date(iso + 'T00:00').getTime() - 7 * dayMs).toLocaleDateString(lang === 'fr' ? 'fr-CA' : 'en-CA', { month: 'long', day: 'numeric' });
     function homePulse() {
       const land = document.getElementById('screenLanding'), hero = document.querySelector('#landingBack .lb-hero');
       let p = document.getElementById('homePulse');
@@ -11930,12 +11934,9 @@
             <span class="hp-ph later" role="img" aria-label="${esc(L2('Remember', 'Retenir'))}">${WHI('clipcheck', 18)}</span>
           </div>
           ${left.length ? `<div class="hp-chips">${left.map(([x, i]) => `<button type="button" class="tactile-btn hp-chip" data-hp="${i}">+ ${esc(L2(x.en, x.fr))}</button>`).join('')}</div>`
-            : `<p class="hp-sub">✓ ${esc(L2('All set. Tap Next to see your pages.', 'Tout est prêt. Touchez Suivant pour voir vos pages.'))}</p>`}</div>`;
-      } else {
-        h += `<div class="hp-card"><div class="hp-row"><b>${esc(L2('How have things been?', 'Comment ça va ces temps-ci ?'))}</b></div>
-          <p class="hp-sub">${esc(L2('Four quick taps, picked for your health. Your doctor sees how you’ve been between visits.', 'Quatre touches rapides, choisies pour votre santé. Votre médecin voit comment vous allez entre les visites.'))}</p>
-          <button type="button" class="tactile-btn hp-go" data-hp="ck">${esc(ckRecent() ? L2('Check in again', 'Refaire le suivi') : L2('Start check-in', 'Commencer le suivi'))}</button></div>`;
-      }
+            : `<p class="hp-sub">✓ ${esc(L2('All set. Tap Next to see your pages.', 'Tout est prêt. Touchez Suivant pour voir vos pages.'))}</p>`}
+          ${!ckWindow() ? `<p class="hp-sub">${esc(L2('A quick check-in opens ' + ckOpens(iso) + ', a week before your visit.', 'Un petit suivi s’ouvre le ' + ckOpens(iso) + ', une semaine avant votre visite.'))}</p>` : ''}</div>`;
+      }   // no visit booked: no check-in (Rama, 2 Dec: only in the week before a visit)
       if (false && !iso && lv && lv.todo && lv.todo.length) {   // Rama, 1 Dec: off the home to make room for New appointment; the last visit's next steps are on the pages
         h += `<div class="hp-card hp-last"><div class="hp-row"><b>${esc(L2('From your last visit', 'De votre dernière visite'))}</b><span class="hp-sub2" data-notr>${esc(lv.day || vWhen(lv))}</span></div>
           <ul class="hp-todo">${lv.todo.slice(0, 2).map((t) => `<li>${esc(t)}</li>`).join('')}</ul>${lv.todo.length > 2 ? `<p class="hp-sub">${esc(L2('+ ' + (lv.todo.length - 2) + ' more on your pages', '+ ' + (lv.todo.length - 2) + ' de plus sur vos pages'))}</p>` : ''}</div>`;
