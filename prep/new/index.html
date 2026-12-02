@@ -9587,7 +9587,8 @@
     };
     function afMark(k) { AF_KEYS.forEach((x) => { const e = document.getElementById(afEl[x]); if (e) e.classList.toggle('af-ask', x === k); }); }
     const afPrompt = () => { const k = afNextEmpty(); afMark(k); return k ? AF_ASK[k]() : L2('That’s everything. Say next, or change anything.', 'C’est tout. Dites suivant, ou changez quelque chose.'); };
-    function afPut(k, v) { const e = document.getElementById(afEl[k]); if (!e) return; e.value = v; e.dispatchEvent(new Event('input', { bubbles: true }));
+    let afLast = '', afMiss = 0;   // the box voice filled last (for "erase" and "you misspelled that"); misses in a row
+    function afPut(k, v) { const e = document.getElementById(afEl[k]); if (!e) return; e.value = v; if (v) afLast = k; delete e.dataset.skipped; e.dispatchEvent(new Event('input', { bubbles: true }));
       if (k === 'who') document.querySelectorAll('[data-afwho]').forEach((c) => { const on = c.dataset.afwho.toLowerCase() === v.toLowerCase(); c.setAttribute('aria-pressed', on); c.textContent = (on ? '✓ ' : '') + c.dataset.afwho; }); }
     const afIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     function afHeard(raw) {
@@ -9617,13 +9618,55 @@
       // place: "at Toronto Western", "in the clinic on Bayview" (never a time), or the whole answer when asked
       const pm = /\b(?:at|in|à|au)\s+((?:the\s+)?[a-zà-ÿ][a-zà-ÿ0-9' .-]{2,60})/i.exec(rest);
       if (pm && !/^\d/.test(pm[1]) && !/^(the\s+)?(morning|afternoon|evening|night|matin|après-midi|soir)\b/i.test(pm[1])) { const v = pm[1].replace(/^the\s+/i, '').trim().replace(/\b\w/g, (c) => c.toUpperCase()); afPut('where', v); got.push(v); }
-      else if (!got.length && (ask === 'who' || ask === 'where')) { const v = String(raw).trim().replace(/[.!?]+$/, ''); afPut(ask, ask === 'who' ? v.replace(/^(dr\.?|doctor)\s+/i, 'Dr. ') : v); got.push(v); }
+      else if (!got.length && (ask === 'who' || ask === 'where') && !AF_META.test(low)) { const v = String(raw).trim().replace(/[.!?]+$/, ''); afPut(ask, ask === 'who' ? v.replace(/^(dr\.?|doctor)\s+/i, 'Dr. ') : v); got.push(v); }
+      if (!got.length && ask === 'time' && ++afMiss >= 2) { afMiss = 0; say(L2('No problem. Say skip to leave the time blank, or tap the time box.', 'Pas de souci. Dites passer pour laisser l’heure vide, ou touchez la case.'), true); return; }
+      if (got.length) afMiss = 0;
       if (!got.length) { say(ask === 'day' ? L2('Sorry, I didn’t get the date. Say it like December 14th, or tap the date box.', 'Désolé, je n’ai pas compris la date. Dites par exemple 14 décembre, ou touchez la case.') : ask === 'time' ? L2('Sorry, I didn’t get the time. Say it like 2:30 PM.', 'Désolé, je n’ai pas compris l’heure. Dites par exemple 14 h 30.') : afPrompt(), true); return; }
       setCompanionState('captured');
       say(got.join(', ') + '. ' + afPrompt(), true);
     }
+    // Talking ABOUT the form, not answering it (Pierre/Lilly, 1 Dec: "clear screen" and "you misspelled that, it's Doctor
+    // G-R-E-V-L-E-R" were typed into Where, then Lilly kept asking for the time). Clear, erase and corrections act on the boxes.
+    const AF_META = /\b(you|misspell\w*|spell\w*|wrong|mistake|not right|listen\w*|clear|erase|delete|change|fix|correct\w*|start over|efface\w*|corrige\w*|faute)\b/;
+    const AF_FIELD = [['who', /\b(doctor|dr|docteur|name|who|nom|médecin)\b/], ['where', /\b(where|place|clinic|hospital|address|location|où|clinique|adresse|hôpital)\b/], ['time', /\b(time|heure)\b/], ['day', /\b(date|day|jour)\b/]];
+    const afFieldIn = (low) => (AF_FIELD.find(([, re]) => re.test(low)) || [])[0] || '';
+    const afName = (k) => ({ who: L2('who you are seeing', 'qui vous voyez'), where: L2('where', 'le lieu'), day: L2('the date', 'la date'), time: L2('the time', 'l’heure') })[k];
+    function afClear(keys) { keys.forEach((k) => { const e = document.getElementById(afEl[k]); if (e) { e.value = ''; delete e.dataset.skipped; e.dispatchEvent(new Event('input', { bubbles: true })); } });
+      if (keys.includes('who')) document.querySelectorAll('[data-afwho]').forEach((c) => { c.setAttribute('aria-pressed', false); c.textContent = c.dataset.afwho; });
+      afLast = ''; afMiss = 0; }
+    // "G R E V L E R" or "GREVS. LER" -> one word; "Doctor X" -> "Dr. X"
+    function afSpelled(raw) {
+      let v = String(raw).replace(/^.*\b(?:it'?s|it is|is|should be|spelled|spelt|to|c'est|plutôt)\b[\s.:,]*/i, '').replace(/[.!?,;:"]+/g, ' ').replace(/\s+/g, ' ').trim();
+      if (!v || v.length > 60) return '';
+      const dr = /^(dr|doctor|docteur)\b\s*/i.test(v); v = v.replace(/^(dr|doctor|docteur)\b\s*/i, '');
+      const parts = v.split(' ');
+      if (parts.length > 1 && parts.every((w) => w.length === 1 || w === w.toUpperCase())) v = parts.join('');   // spelled out
+      v = v.toLowerCase().replace(/(^|[\s'-])([a-zà-ÿ])/g, (m, a, c) => a + c.toUpperCase());
+      return (dr ? 'Dr. ' : '') + v;
+    }
+    function afMeta(raw, low) {
+      // clear everything on the form
+      if (/^((clear|erase|delete|efface[rz]?)( the| this| all| everything| it| tout)?( screen| page| form| boxes| écran)?|start (over|again)|recommence[rz]?|tout effacer)$/.test(low)) {
+        afClear(AF_KEYS); setCompanionState('captured'); say(L2('Cleared. ', 'Effacé. ') + afPrompt(), true); return true; }
+      // clear one box: "clear the time", "erase the doctor's name"
+      if (/\b(clear|erase|delete|remove|efface[rz]?|supprime[rz]?)\b/.test(low) && afFieldIn(low)) { const k = afFieldIn(low); afClear([k]); say(L2('Cleared ', 'Effacé : ') + afName(k) + '. ' + afPrompt(), true); return true; }
+      // undo the last thing filled by voice
+      if (/^(erase|undo|erase that|delete that|undo that|efface|efface ça|annuler)$/.test(low)) { if (!afLast) return false; const k = afLast; afClear([k]); say(L2('Took out ', 'J’ai retiré ') + afName(k) + '. ' + afPrompt(), true); return true; }
+      // a correction: "you misspelled that, it's Doctor Grevler", "that's wrong", "change the place to …"
+      if (/\b(misspell\w*|spell\w*|wrong|mistake|not right|that'?s not|incorrect|should be|change|fix|correct\w*|faute|corrige\w*|pas (ça|bon))\b/.test(low)) {
+        const k = afFieldIn(low) || afLast || 'who', bad = k !== 'time' && k !== 'day' ? afSpelled(raw) : '';
+        if (k === 'day' || k === 'time') { afClear([k]); afMiss = 0; say(L2('Sorry about that. ', 'Désolé. ') + AF_ASK[k](), true); return true; }
+        if (bad && !/\b(misspell|wrong|mistake|you|listen)/i.test(bad)) { afPut(k, bad); say(L2('Sorry about that. I have ', 'Désolé. J’ai noté ') + bad + L2('. If it’s still not right, tap the box and type it.', '. Si ce n’est toujours pas ça, touchez la case et écrivez-le.'), true); return true; }
+        afClear([k]); const e = document.getElementById(afEl[k]); if (e) { afMark(k); e.focus(); }
+        say(L2('Sorry about that. I’ve cleared ', 'Désolé. J’ai effacé ') + afName(k) + L2('. Say it again, or tap the box and type it.', '. Redites-le, ou touchez la case et écrivez-le.'), true); return true;
+      }
+      // a complaint, not an answer
+      if (/\b(not listening|n'?t listen|you keep|stop asking|tu n'écoutes|vous n'écoutez)\b/.test(low)) { afMiss = 0; say(L2('Sorry. ', 'Désolé. ') + L2('You can say clear screen to start this page over, skip to leave a box blank, or tap any box to type. ', 'Dites effacer l’écran pour recommencer, passer pour laisser une case vide, ou touchez une case pour écrire. ') + afPrompt(), true); return true; }
+      return false;
+    }
     { const hAF = heard; heard = function (t) {
         const st = steps[currentIndex], low = String(t || '').toLowerCase().replace(/[.!?,]/g, '').trim();
+        if (st && st.id === 'apptForm' && low && afMeta(t, low)) return;
         if (st && st.id === 'apptForm' && low && !cmdOf(low) && !/^(next|next please|go on|continue|back|go back|repeat|help|stop|pause|wait|undo|erase|skip|suivant|retour|aide|passer)$/.test(low)) { afHeard(t); return; }   // whole-phrase commands only: "next Tuesday" is a date
         if (st && st.id === 'apptForm' && /^(skip|passer)$/.test(low)) { const k = afNextEmpty(); if (k && k !== 'day') { const e = document.getElementById(afEl[k]); if (e) e.dataset.skipped = '1'; } say(afPrompt(), true); return; }
         return hAF(t); }; }
