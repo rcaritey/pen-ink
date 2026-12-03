@@ -1,8 +1,8 @@
 {
-  "built": "2026-11-30T22:54:04.349Z",
+  "built": "2026-12-03T10:24:28.162Z",
   "sources": {
     "toronto": {
-      "rows": 524957,
+      "rows": 524926,
       "named": 5079
     },
     "oda": {
@@ -17,7 +17,7 @@
   "errors": [],
   "counts": {
     "streets": 41028,
-    "addresses": 1695296,
+    "addresses": 1695294,
     "places": 7610,
     "health": 2693
   }
