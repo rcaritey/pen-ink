@@ -4389,7 +4389,7 @@
         (d.todo || []).forEach((t) => { if (!nextStepTasks.some((x) => x.text === t)) nextStepTasks.push({ text: t, selected: true }); });
         const next = [d.nextWith, d.nextDate, d.nextTime, d.nextWhen].filter(Boolean).join(', ');
         if (next) document.getElementById('customTaskInput').value = (lang === 'fr' ? 'Prochain rendez-vous : ' : 'Next appointment: ') + next;
-        recapContact = d.contact || ''; medChanges = Array.isArray(d.medChanges) ? d.medChanges : [];
+        recapContact = d.contact || ''; medChanges = (Array.isArray(d.medChanges) ? d.medChanges : []).map((m) => Object.assign({}, m, { name: medCA(m.name) }));
         renderCurrentStep(); showToast(lang === 'fr' ? 'Reid a rempli ceci à partir de l’enregistrement. Vérifiez et corrigez.' : 'Reid filled this in from the recording. Check it and change anything.');
       } catch (e) { recapDone = false; window.__recapErr = e && e.message === 'Sharing is off' ? (lang === 'fr' ? 'Le partage avec les services de Reid est désactivé (Réglages), donc il ne peut pas écrire le résumé.' : 'Sharing with Reid’s helpers is off (in Settings), so he can’t write the summary.') : (lang === 'fr' ? 'Pas de connexion. Réessayez.' : 'No connection. Try again.'); console.warn('Recap unavailable', e); }
       finally { window.__recapBusy = false; if (typeof drawRecapCard === 'function') drawRecapCard(); }
@@ -5801,8 +5801,15 @@
     // with how many. Then the list, where each one can be changed or removed.
     // Reid knows medicine names and asks "Did you mean …?" when he mishears one.
     // =====================================================================
-    const MED_VOCAB = ('levodopa,carbidopa,carbidopa/levodopa,carbidopa/levodopa CR,levodopa CR,Sinemet,Sinemet CR,Stalevo,Duodopa,Rytary,entacapone,Comtan,opicapone,Ongentys,rasagiline,Azilect,selegiline,safinamide,Onstryv,pramipexole,Mirapex,ropinirole,Requip,rotigotine,Neupro,amantadine,apomorphine,Kynmobi,trihexyphenidyl,domperidone,rivastigmine,Exelon,donepezil,Aricept,galantamine,memantine,quetiapine,Seroquel,clozapine,pimavanserin,midodrine,fludrocortisone,droxidopa,polyethylene glycol,RestoraLAX,Lax-A-Day,senna,sennosides,docusate,Colace,lactulose,bisacodyl,melatonin,mirabegron,Myrbetriq,oxybutynin,solifenacin,Vesicare,tamsulosin,Flomax,finasteride,Proscar,dutasteride,Avodart,atorvastatin,Lipitor,rosuvastatin,Crestor,simvastatin,pravastatin,ezetimibe,Ezetrol,metformin,Glucophage,gliclazide,Diamicron,sitagliptin,Januvia,linagliptin,Trajenta,empagliflozin,Jardiance,dapagliflozin,Forxiga,semaglutide,Ozempic,Rybelsus,dulaglutide,Trulicity,insulin,Lantus,Humalog,NovoRapid,levothyroxine,Synthroid,Eltroxin,amlodipine,Norvasc,ramipril,Altace,perindopril,Coversyl,lisinopril,enalapril,candesartan,Atacand,losartan,Cozaar,valsartan,Diovan,irbesartan,Avapro,telmisartan,Micardis,hydrochlorothiazide,chlorthalidone,indapamide,furosemide,Lasix,spironolactone,metoprolol,bisoprolol,atenolol,carvedilol,propranolol,diltiazem,verapamil,digoxin,warfarin,Coumadin,apixaban,Eliquis,rivaroxaban,Xarelto,dabigatran,Pradaxa,edoxaban,Lixiana,clopidogrel,Plavix,ticagrelor,Brilinta,aspirin,ASA,acetaminophen,Tylenol,ibuprofen,Advil,Motrin,naproxen,Aleve,celecoxib,Celebrex,diclofenac,Voltaren,tramadol,Tramacet,hydromorphone,Dilaudid,oxycodone,Percocet,morphine,codeine,Tylenol 3,gabapentin,Neurontin,pregabalin,Lyrica,duloxetine,Cymbalta,sertraline,Zoloft,citalopram,Celexa,escitalopram,Cipralex,fluoxetine,Prozac,paroxetine,Paxil,venlafaxine,Effexor,desvenlafaxine,Pristiq,mirtazapine,Remeron,trazodone,bupropion,Wellbutrin,amitriptyline,nortriptyline,lorazepam,Ativan,clonazepam,Rivotril,alprazolam,Xanax,diazepam,zopiclone,Imovane,omeprazole,Losec,pantoprazole,Pantoloc,Tecta,esomeprazole,Nexium,rabeprazole,Pariet,lansoprazole,famotidine,Pepcid,prednisone,alendronate,Fosamax,risedronate,Actonel,denosumab,Prolia,calcium,vitamin D,vitamin D3,vitamin B12,vitamin C,folic acid,iron,ferrous sulfate,magnesium,potassium,zinc,multivitamin,omega 3,fish oil,allopurinol,colchicine,salbutamol,Ventolin,tiotropium,Spiriva,fluticasone,Flovent,Advair,budesonide,Symbicort,Breo,Trelegy,montelukast,Singulair,cetirizine,Reactine,loratadine,Claritin,latanoprost,Xalatan,timolol,tamoxifen,letrozole,Femara,anastrozole,Arimidex,methotrexate,hydroxychloroquine,Plaquenil,nitroglycerin,isosorbide,sildenafil,Viagra,tadalafil,Cialis,baclofen,cyclobenzaprine,sumatriptan,topiramate,levetiracetam,Keppra,lamotrigine,Lamictal,phenytoin,Dilantin,carbamazepine,Tegretol,valproic acid,Epival,lithium,haloperidol,risperidone,Risperdal,olanzapine,Zyprexa,aripiprazole,Abilify,eye drops,nasal spray,inhaler,patch,cream,lisdexamfetamine,Vyvanse,methylphenidate,Concerta,Ritalin,Biphentin,Foquest,amphetamine,Adderall XR,dextroamphetamine,Dexedrine,atomoxetine,Strattera,guanfacine,Intuniv,clonidine,modafinil,Alertec,buspirone,hydroxyzine,Atarax,temazepam,Restoril,oxazepam,doxepin,Silenor,lurasidone,Latuda,ziprasidone,paliperidone,Invega,brexpiprazole,Rexulti,vortioxetine,Trintellix,levomilnacipran,naltrexone,buprenorphine,Suboxone,methadone,varenicline,Champix,nicotine patch,fentanyl,Fentanyl patch,tapentadol,Nucynta,meloxicam,Mobicox,ketorolac,indomethacin,prednisolone,dexamethasone,methylprednisolone,hydrocortisone,cyclosporine,tacrolimus,mycophenolate,azathioprine,adalimumab,Humira,etanercept,Enbrel,infliximab,Remicade,ustekinumab,Stelara,secukinumab,Cosentyx,dupilumab,Dupixent,omalizumab,mepolizumab,insulin glargine,insulin lispro,insulin aspart,insulin detemir,Levemir,Tresiba,Toujeo,Basaglar,Humulin,Novolin,glyburide,glimepiride,pioglitazone,canagliflozin,Invokana,liraglutide,Victoza,Saxenda,tirzepatide,Mounjaro,Zepbound,Wegovy,Janumet,Synjardy,Xigduo,Steglatro,sacubitril/valsartan,Entresto,ivabradine,ranolazine,hydralazine,nifedipine,Adalat,felodipine,Plendil,doxazosin,Cardura,terazosin,prazosin,labetalol,nadolol,sotalol,amiodarone,dronedarone,Multaq,flecainide,propafenone,eplerenone,Inspra,bumetanide,torsemide,metolazone,Aldactone,acetylsalicylic acid,dipyridamole,Aggrenox,prasugrel,Effient,heparin,enoxaparin,Lovenox,dalteparin,Fragmin,tinzaparin,Innohep,alirocumab,Praluent,evolocumab,Repatha,fenofibrate,Lipidil,gemfibrozil,niacin,icosapent ethyl,Vascepa,colesevelam,cholestyramine,levocetirizine,desloratadine,Aerius,fexofenadine,Allegra,diphenhydramine,Benadryl,dimenhydrinate,Gravol,ondansetron,Zofran,metoclopramide,prochlorperazine,loperamide,Imodium,bismuth,Pepto-Bismol,mesalamine,Pentasa,sulfasalazine,Entocort,ursodiol,linaclotide,Constella,prucalopride,Resotran,methylnaltrexone,Relistor,psyllium,Metamucil,Senokot,Dulcolax,glycerin suppository,mineral oil,magnesium hydroxide,Milk of Magnesia,calcium carbonate,Tums,Gaviscon,ranitidine,sucralfate,misoprostol,dexlansoprazole,Dexilant,trospium,tolterodine,Detrol,fesoterodine,Toviaz,darifenacin,vibegron,Gemtesa,desmopressin,DDAVP,alfuzosin,Xatral,silodosin,Rapaflo,Jalyn,vardenafil,testosterone,estradiol,Estrogel,conjugated estrogens,Premarin,progesterone,Prometrium,medroxyprogesterone,raloxifene,Evista,zoledronic acid,Aclasta,teriparatide,Forteo,romosozumab,Evenity,calcitriol,alfacalcidol,cholecalciferol,ergocalciferol,cyanocobalamin,vitamin B6,thiamine,vitamin B complex,vitamin E,vitamin K,coenzyme Q10,CoQ10,glucosamine,probiotic,turmeric,ferrous gluconate,ferrous fumarate,Feramax,polysaccharide iron,potassium chloride,K-Dur,sodium bicarbonate,calcium citrate,magnesium oxide,magnesium citrate,methimazole,Tapazole,propylthiouracil,liothyronine,Cytomel,amoxicillin,amoxicillin-clavulanate,Clavulin,azithromycin,Zithromax,clarithromycin,Biaxin,doxycycline,minocycline,cephalexin,Keflex,cefuroxime,cefixime,ciprofloxacin,Cipro,levofloxacin,moxifloxacin,nitrofurantoin,Macrobid,trimethoprim,sulfamethoxazole-trimethoprim,Septra,metronidazole,Flagyl,clindamycin,vancomycin,fosfomycin,Monurol,fluconazole,Diflucan,terbinafine,Lamisil,nystatin,valacyclovir,Valtrex,acyclovir,famciclovir,oseltamivir,Tamiflu,Paxlovid,nirmatrelvir,ivermectin,hydroxyurea,capecitabine,Xeloda,imatinib,Gleevec,ibrutinib,Imbruvica,lenalidomide,Revlimid,abiraterone,Zytiga,enzalutamide,Xtandi,bicalutamide,leuprolide,Lupron,Eligard,goserelin,Zoladex,exemestane,Aromasin,palbociclib,Ibrance,olaparib,Lynparza,pembrolizumab,Keytruda,nivolumab,Opdivo,filgrastim,Neupogen,epoetin,Eprex,darbepoetin,Aranesp,sevelamer,Renvela,calcium acetate,cinacalcet,Sensipar,lanthanum,Fosrenol,patiromer,Veltassa,sodium zirconium,Lokelma,febuxostat,Uloric,probenecid,leflunomide,Arava,tofacitinib,Xeljanz,upadacitinib,Rinvoq,baricitinib,Olumiant,apremilast,Otezla,etodolac,nabumetone,salsalate,lidocaine patch,diclofenac gel,Voltaren Emulgel,capsaicin cream,menthol rub,ketoprofen,cannabis,CBD oil,nabilone,Cesamet,dronabinol,Sativex,erenumab,Aimovig,galcanezumab,Emgality,fremanezumab,Ajovy,rizatriptan,Maxalt,zolmitriptan,Zomig,eletriptan,Relpax,naratriptan,almotriptan,ubrogepant,Ubrelvy,rimegepant,Nurtec,butalbital,Fiorinal,botulinum toxin,Botox,oxcarbazepine,Trileptal,lacosamide,Vimpat,brivaracetam,Briviact,zonisamide,clobazam,Frisium,perampanel,Fycompa,cenobamate,Xcopri,primidone,Mysoline,riluzole,Rilutek,edaravone,tetrabenazine,Nitoman,deutetrabenazine,Austedo,pyridostigmine,Mestinon,interferon beta,Avonex,Rebif,glatiramer,Copaxone,dimethyl fumarate,Tecfidera,fingolimod,Gilenya,ocrelizumab,Ocrevus,natalizumab,Tysabri,teriflunomide,Aubagio,cladribine,Mavenclad,dalfampridine,Fampyra,tizanidine,Zanaflex,dantrolene,carisoprodol,orphenadrine,methocarbamol,Robaxin,istradefylline,Nourianz,levodopa/carbidopa enteral gel,Produodopa,foscarbidopa,Vyalev,carbidopa/levodopa/entacapone,Prolopa,levodopa/benserazide,benserazide,tolcapone,Tasmar,bromocriptine,cabergoline,Dostinex,pergolide,ropinirole XL,Requip XL,pramipexole ER,Mirapex ER,amantadine ER,Gocovri,Osmolex,Xadago,donepezil/memantine,Namzaric,lecanemab,Leqembi,donanemab,Kisunla,nuplazid,Northera,glycopyrrolate,Cuvposa,atropine drops,scopolamine patch,Transderm-V,artificial tears,Systane,Refresh,brimonidine,Alphagan,dorzolamide,Trusopt,Cosopt,bimatoprost,Lumigan,travoprost,Travatan,Combigan,Xalacom,prednisolone eye drops,Pred Forte,ciprofloxacin drops,ofloxacin,moxifloxacin drops,Vigamox,ketotifen,olopatadine,Pataday,mometasone,Nasonex,Avamys,Flonase,beclomethasone,QVAR,ciclesonide,Alvesco,formoterol,salmeterol,Serevent,Oxeze,Foradil,umeclidinium,Incruse,Anoro,glycopyrronium,Seebri,Ultibro,Spiriva Respimat,Inspiolto,aclidinium,Tudorza,Duaklir,Breztri,ipratropium,Atrovent,Combivent,terbutaline,Bricanyl,theophylline,roflumilast,Daxas,epinephrine,EpiPen,Allerject,hydrocortisone cream,betamethasone,clobetasol,Dermovate,mometasone cream,Elocom,triamcinolone,Kenalog,tacrolimus ointment,Protopic,pimecrolimus,Elidel,crisaborole,Eucrisa,calcipotriol,Dovobet,tretinoin,adapalene,Differin,benzoyl peroxide,clindamycin gel,mupirocin,Bactroban,fusidic acid,Fucidin,ketoconazole,clotrimazole,Canesten,miconazole,Monistat,permethrin,Nix,Kwellada,imiquimod,Aldara,fluorouracil cream,Efudex,minoxidil,Rogaine,isotretinoin,Epuris,Accutane').split(',');
+    const MED_VOCAB = ('levodopa,carbidopa,levodopa/carbidopa,levodopa/carbidopa CR,levodopa CR,Sinemet,Sinemet CR,Stalevo,Duodopa,Rytary,entacapone,Comtan,opicapone,Ongentys,rasagiline,Azilect,selegiline,safinamide,Onstryv,pramipexole,Mirapex,ropinirole,Requip,rotigotine,Neupro,amantadine,apomorphine,Kynmobi,trihexyphenidyl,domperidone,rivastigmine,Exelon,donepezil,Aricept,galantamine,memantine,quetiapine,Seroquel,clozapine,pimavanserin,midodrine,fludrocortisone,droxidopa,polyethylene glycol,RestoraLAX,Lax-A-Day,senna,sennosides,docusate,Colace,lactulose,bisacodyl,melatonin,mirabegron,Myrbetriq,oxybutynin,solifenacin,Vesicare,tamsulosin,Flomax,finasteride,Proscar,dutasteride,Avodart,atorvastatin,Lipitor,rosuvastatin,Crestor,simvastatin,pravastatin,ezetimibe,Ezetrol,metformin,Glucophage,gliclazide,Diamicron,sitagliptin,Januvia,linagliptin,Trajenta,empagliflozin,Jardiance,dapagliflozin,Forxiga,semaglutide,Ozempic,Rybelsus,dulaglutide,Trulicity,insulin,Lantus,Humalog,NovoRapid,levothyroxine,Synthroid,Eltroxin,amlodipine,Norvasc,ramipril,Altace,perindopril,Coversyl,lisinopril,enalapril,candesartan,Atacand,losartan,Cozaar,valsartan,Diovan,irbesartan,Avapro,telmisartan,Micardis,hydrochlorothiazide,chlorthalidone,indapamide,furosemide,Lasix,spironolactone,metoprolol,bisoprolol,atenolol,carvedilol,propranolol,diltiazem,verapamil,digoxin,warfarin,Coumadin,apixaban,Eliquis,rivaroxaban,Xarelto,dabigatran,Pradaxa,edoxaban,Lixiana,clopidogrel,Plavix,ticagrelor,Brilinta,aspirin,ASA,acetaminophen,Tylenol,ibuprofen,Advil,Motrin,naproxen,Aleve,celecoxib,Celebrex,diclofenac,Voltaren,tramadol,Tramacet,hydromorphone,Dilaudid,oxycodone,Percocet,morphine,codeine,Tylenol 3,gabapentin,Neurontin,pregabalin,Lyrica,duloxetine,Cymbalta,sertraline,Zoloft,citalopram,Celexa,escitalopram,Cipralex,fluoxetine,Prozac,paroxetine,Paxil,venlafaxine,Effexor,desvenlafaxine,Pristiq,mirtazapine,Remeron,trazodone,bupropion,Wellbutrin,amitriptyline,nortriptyline,lorazepam,Ativan,clonazepam,Rivotril,alprazolam,Xanax,diazepam,zopiclone,Imovane,omeprazole,Losec,pantoprazole,Pantoloc,Tecta,esomeprazole,Nexium,rabeprazole,Pariet,lansoprazole,famotidine,Pepcid,prednisone,alendronate,Fosamax,risedronate,Actonel,denosumab,Prolia,calcium,vitamin D,vitamin D3,vitamin B12,vitamin C,folic acid,iron,ferrous sulfate,magnesium,potassium,zinc,multivitamin,omega 3,fish oil,allopurinol,colchicine,salbutamol,Ventolin,tiotropium,Spiriva,fluticasone,Flovent,Advair,budesonide,Symbicort,Breo,Trelegy,montelukast,Singulair,cetirizine,Reactine,loratadine,Claritin,latanoprost,Xalatan,timolol,tamoxifen,letrozole,Femara,anastrozole,Arimidex,methotrexate,hydroxychloroquine,Plaquenil,nitroglycerin,isosorbide,sildenafil,Viagra,tadalafil,Cialis,baclofen,cyclobenzaprine,sumatriptan,topiramate,levetiracetam,Keppra,lamotrigine,Lamictal,phenytoin,Dilantin,carbamazepine,Tegretol,valproic acid,Epival,lithium,haloperidol,risperidone,Risperdal,olanzapine,Zyprexa,aripiprazole,Abilify,eye drops,nasal spray,inhaler,patch,cream,lisdexamfetamine,Vyvanse,methylphenidate,Concerta,Ritalin,Biphentin,Foquest,amphetamine,Adderall XR,dextroamphetamine,Dexedrine,atomoxetine,Strattera,guanfacine,Intuniv,clonidine,modafinil,Alertec,buspirone,hydroxyzine,Atarax,temazepam,Restoril,oxazepam,doxepin,Silenor,lurasidone,Latuda,ziprasidone,paliperidone,Invega,brexpiprazole,Rexulti,vortioxetine,Trintellix,levomilnacipran,naltrexone,buprenorphine,Suboxone,methadone,varenicline,Champix,nicotine patch,fentanyl,Fentanyl patch,tapentadol,Nucynta,meloxicam,Mobicox,ketorolac,indomethacin,prednisolone,dexamethasone,methylprednisolone,hydrocortisone,cyclosporine,tacrolimus,mycophenolate,azathioprine,adalimumab,Humira,etanercept,Enbrel,infliximab,Remicade,ustekinumab,Stelara,secukinumab,Cosentyx,dupilumab,Dupixent,omalizumab,mepolizumab,insulin glargine,insulin lispro,insulin aspart,insulin detemir,Levemir,Tresiba,Toujeo,Basaglar,Humulin,Novolin,glyburide,glimepiride,pioglitazone,canagliflozin,Invokana,liraglutide,Victoza,Saxenda,tirzepatide,Mounjaro,Zepbound,Wegovy,Janumet,Synjardy,Xigduo,Steglatro,sacubitril/valsartan,Entresto,ivabradine,ranolazine,hydralazine,nifedipine,Adalat,felodipine,Plendil,doxazosin,Cardura,terazosin,prazosin,labetalol,nadolol,sotalol,amiodarone,dronedarone,Multaq,flecainide,propafenone,eplerenone,Inspra,bumetanide,torsemide,metolazone,Aldactone,acetylsalicylic acid,dipyridamole,Aggrenox,prasugrel,Effient,heparin,enoxaparin,Lovenox,dalteparin,Fragmin,tinzaparin,Innohep,alirocumab,Praluent,evolocumab,Repatha,fenofibrate,Lipidil,gemfibrozil,niacin,icosapent ethyl,Vascepa,colesevelam,cholestyramine,levocetirizine,desloratadine,Aerius,fexofenadine,Allegra,diphenhydramine,Benadryl,dimenhydrinate,Gravol,ondansetron,Zofran,metoclopramide,prochlorperazine,loperamide,Imodium,bismuth,Pepto-Bismol,mesalamine,Pentasa,sulfasalazine,Entocort,ursodiol,linaclotide,Constella,prucalopride,Resotran,methylnaltrexone,Relistor,psyllium,Metamucil,Senokot,Dulcolax,glycerin suppository,mineral oil,magnesium hydroxide,Milk of Magnesia,calcium carbonate,Tums,Gaviscon,ranitidine,sucralfate,misoprostol,dexlansoprazole,Dexilant,trospium,tolterodine,Detrol,fesoterodine,Toviaz,darifenacin,vibegron,Gemtesa,desmopressin,DDAVP,alfuzosin,Xatral,silodosin,Rapaflo,Jalyn,vardenafil,testosterone,estradiol,Estrogel,conjugated estrogens,Premarin,progesterone,Prometrium,medroxyprogesterone,raloxifene,Evista,zoledronic acid,Aclasta,teriparatide,Forteo,romosozumab,Evenity,calcitriol,alfacalcidol,cholecalciferol,ergocalciferol,cyanocobalamin,vitamin B6,thiamine,vitamin B complex,vitamin E,vitamin K,coenzyme Q10,CoQ10,glucosamine,probiotic,turmeric,ferrous gluconate,ferrous fumarate,Feramax,polysaccharide iron,potassium chloride,K-Dur,sodium bicarbonate,calcium citrate,magnesium oxide,magnesium citrate,methimazole,Tapazole,propylthiouracil,liothyronine,Cytomel,amoxicillin,amoxicillin-clavulanate,Clavulin,azithromycin,Zithromax,clarithromycin,Biaxin,doxycycline,minocycline,cephalexin,Keflex,cefuroxime,cefixime,ciprofloxacin,Cipro,levofloxacin,moxifloxacin,nitrofurantoin,Macrobid,trimethoprim,sulfamethoxazole-trimethoprim,Septra,metronidazole,Flagyl,clindamycin,vancomycin,fosfomycin,Monurol,fluconazole,Diflucan,terbinafine,Lamisil,nystatin,valacyclovir,Valtrex,acyclovir,famciclovir,oseltamivir,Tamiflu,Paxlovid,nirmatrelvir,ivermectin,hydroxyurea,capecitabine,Xeloda,imatinib,Gleevec,ibrutinib,Imbruvica,lenalidomide,Revlimid,abiraterone,Zytiga,enzalutamide,Xtandi,bicalutamide,leuprolide,Lupron,Eligard,goserelin,Zoladex,exemestane,Aromasin,palbociclib,Ibrance,olaparib,Lynparza,pembrolizumab,Keytruda,nivolumab,Opdivo,filgrastim,Neupogen,epoetin,Eprex,darbepoetin,Aranesp,sevelamer,Renvela,calcium acetate,cinacalcet,Sensipar,lanthanum,Fosrenol,patiromer,Veltassa,sodium zirconium,Lokelma,febuxostat,Uloric,probenecid,leflunomide,Arava,tofacitinib,Xeljanz,upadacitinib,Rinvoq,baricitinib,Olumiant,apremilast,Otezla,etodolac,nabumetone,salsalate,lidocaine patch,diclofenac gel,Voltaren Emulgel,capsaicin cream,menthol rub,ketoprofen,cannabis,CBD oil,nabilone,Cesamet,dronabinol,Sativex,erenumab,Aimovig,galcanezumab,Emgality,fremanezumab,Ajovy,rizatriptan,Maxalt,zolmitriptan,Zomig,eletriptan,Relpax,naratriptan,almotriptan,ubrogepant,Ubrelvy,rimegepant,Nurtec,butalbital,Fiorinal,botulinum toxin,Botox,oxcarbazepine,Trileptal,lacosamide,Vimpat,brivaracetam,Briviact,zonisamide,clobazam,Frisium,perampanel,Fycompa,cenobamate,Xcopri,primidone,Mysoline,riluzole,Rilutek,edaravone,tetrabenazine,Nitoman,deutetrabenazine,Austedo,pyridostigmine,Mestinon,interferon beta,Avonex,Rebif,glatiramer,Copaxone,dimethyl fumarate,Tecfidera,fingolimod,Gilenya,ocrelizumab,Ocrevus,natalizumab,Tysabri,teriflunomide,Aubagio,cladribine,Mavenclad,dalfampridine,Fampyra,tizanidine,Zanaflex,dantrolene,carisoprodol,orphenadrine,methocarbamol,Robaxin,istradefylline,Nourianz,levodopa/carbidopa enteral gel,Produodopa,foscarbidopa,Vyalev,levodopa/carbidopa/entacapone,Prolopa,levodopa/benserazide,benserazide,tolcapone,Tasmar,bromocriptine,cabergoline,Dostinex,pergolide,ropinirole XL,Requip XL,pramipexole ER,Mirapex ER,amantadine ER,Gocovri,Osmolex,Xadago,donepezil/memantine,Namzaric,lecanemab,Leqembi,donanemab,Kisunla,nuplazid,Northera,glycopyrrolate,Cuvposa,atropine drops,scopolamine patch,Transderm-V,artificial tears,Systane,Refresh,brimonidine,Alphagan,dorzolamide,Trusopt,Cosopt,bimatoprost,Lumigan,travoprost,Travatan,Combigan,Xalacom,prednisolone eye drops,Pred Forte,ciprofloxacin drops,ofloxacin,moxifloxacin drops,Vigamox,ketotifen,olopatadine,Pataday,mometasone,Nasonex,Avamys,Flonase,beclomethasone,QVAR,ciclesonide,Alvesco,formoterol,salmeterol,Serevent,Oxeze,Foradil,umeclidinium,Incruse,Anoro,glycopyrronium,Seebri,Ultibro,Spiriva Respimat,Inspiolto,aclidinium,Tudorza,Duaklir,Breztri,ipratropium,Atrovent,Combivent,terbutaline,Bricanyl,theophylline,roflumilast,Daxas,epinephrine,EpiPen,Allerject,hydrocortisone cream,betamethasone,clobetasol,Dermovate,mometasone cream,Elocom,triamcinolone,Kenalog,tacrolimus ointment,Protopic,pimecrolimus,Elidel,crisaborole,Eucrisa,calcipotriol,Dovobet,tretinoin,adapalene,Differin,benzoyl peroxide,clindamycin gel,mupirocin,Bactroban,fusidic acid,Fucidin,ketoconazole,clotrimazole,Canesten,miconazole,Monistat,permethrin,Nix,Kwellada,imiquimod,Aldara,fluorouracil cream,Efudex,minoxidil,Rogaine,isotretinoin,Epuris,Accutane').split(',');
     const MED_LC = MED_VOCAB.map((m) => m.toLowerCase());
+    // Canadian labels put levodopa first: "levodopa/carbidopa 100/25", not the American "carbidopa/levodopa 25/100" (Rama, 22 Dec).
+    // The two numbers are swapped only when the name was the American way round and the first number is the smaller one
+    // (levodopa is always the bigger dose), so a strength written the Canadian way is never touched.
+    const medCA = (n) => String(n || '').replace(/\bcarbidopa(\s*[/-]\s*|\s+(?:and\s+)?)levodopa\b/i, (x) => (/^C/.test(x) ? 'Levodopa/carbidopa' : 'levodopa/carbidopa'))
+      .replace(/\blevodopa(?:\s*-\s*|\s+(?:and\s+)?)carbidopa\b/i, (x) => (/^L/.test(x) ? 'Levodopa/carbidopa' : 'levodopa/carbidopa'));
+    const doseCA = (d) => String(d || '').replace(/(\d+(?:[.,]\d+)?)\s*\/\s*(\d+(?:[.,]\d+)?)/, (x, a, b) => (parseFloat(a) < parseFloat(b) ? `${b}/${a}` : x));
+    const medFixCA = (m) => { if (/\bcarbidopa(\s*[/-]\s*|\s+(and\s+)?)levodopa\b/i.test(m.name || '')) { m.amount = doseCA(m.amount); m.dose = doseCA(m.dose); } m.name = medCA(m.name); return m; };
     function lev(a, b) {
       const m = a.length, n = b.length; if (!m) return n; if (!n) return m;
       let prev = [...Array(n + 1).keys()];
@@ -5811,6 +5818,7 @@
     }
     // names close to what Reid heard (sound-alike spelling): best first
     function medMatches(heardName) {
+      heardName = medCA(heardName);
       const h = lc(heardName).replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); if (h.length < 3) return [];
       const exact = MED_LC.indexOf(h); if (exact > -1) return [{ name: MED_VOCAB[exact], score: 1 }];
       const squash = (t) => t.replace(/ph/g, 'f').replace(/[aeiouy]+/g, 'a').replace(/(.)\1+/g, '$1').replace(/ /g, '');
@@ -5882,23 +5890,46 @@
       if (!medsList.length && !(opt.after && medChanges.length)) return '';
       const fr = lang === 'fr', title = opt.title || (fr ? 'Mes médicaments' : 'My medicine chart');
       const stopped = (m) => opt.after && medChanges.some((c) => c.change === 'stop' && sameMed(c.name, m.name));
-      const byT = {};
-      medsList.forEach((m) => (m.doses || []).forEach((x) => { (byT[x.t] = byT[x.t] || []).push({ m, n: x.n }); }));
+      const byT = {}, plan = opt.after ? medTimePlan() : new Map();
+      medsList.forEach((m) => (m.doses || []).forEach((x) => { (byT[x.t] = byT[x.t] || []).push({ m, n: x.n, old: !!plan.get(m) && plan.get(m).stop.includes(x.t) }); }));
+      plan.forEach((p, m) => p.add.forEach((x) => { (byT[x.t] = byT[x.t] || []).push({ m, n: x.n, isNew: true }); }));
       const b = 'border:1px solid #999;padding:4pt 6pt';
-      const line = (m, n) => `<span style="${stopped(m) ? 'text-decoration:line-through' : ''}"><b data-notr>${esc(m.name)}</b>${doseOf(m) ? ' <span data-notr>' + esc(doseOf(m)) + '</span>' : ''}</span> &nbsp;<b>× ${fmtN(n)}</b> ${countWord(m, n, fr)}${[freqText(m.freqParts, fr), foodLabel(m, fr)].filter(Boolean).length ? ' <i>(' + esc([freqText(m.freqParts, fr), foodLabel(m, fr)].filter(Boolean).join(', ')) + ')</i>' : ''}${stopped(m) ? ` <b style="color:#B45309">${fr ? '⚠ Arrêter : à vérifier' : '⚠ Stop: check this'}</b>` : ''}`;
+      const line = (m, n) => `<span style="${stopped(m) ? 'text-decoration:line-through' : ''}"><b data-notr>${esc(m.name)}</b>${doseOf(m) ? ' <span data-notr>' + esc(doseOf(m)) + '</span>' : ''}</span> ${n ? `&nbsp;<b>× ${fmtN(n)}</b> ${countWord(m, n, fr)}` : ''}${[freqText(m.freqParts, fr), foodLabel(m, fr)].filter(Boolean).length ? ' <i>(' + esc([freqText(m.freqParts, fr), foodLabel(m, fr)].filter(Boolean).join(', ')) + ')</i>' : ''}${stopped(m) ? ` <b style="color:#B45309">${fr ? '⚠ Arrêter : à vérifier' : '⚠ Stop: check this'}</b>` : ''}`;
       const times = Object.keys(byT).sort();
       let html = `<h2>${title}</h2>`;
-      if (times.length) html += `<table style="border-collapse:collapse;width:100%">${times.map((t) => `<tr><td style="${b};width:1%;white-space:nowrap;font-size:12pt"><span aria-hidden="true">${iconOfT(t)}</span> <b>${fmtT(t, fr)}</b></td><td style="${b}">${byT[t].map((e) => line(e.m, e.n)).join('<br>')}</td></tr>`).join('')}</table>`;
+      // a changed time says so in words as well as colour, and asks to be checked: it was heard, not written down
+      const cell = (e) => (e.old ? `<s>${line(e.m, e.n)}</s> <b style="color:#B45309">${fr ? '⚠ Ancienne heure : à vérifier' : '⚠ Old time: check this'}</b>` : e.isNew ? `${line(e.m, e.n)} <b style="color:#1E4627">${fr ? '⚠ Nouvelle heure : à vérifier' : '⚠ New time: check this'}</b>` : line(e.m, e.n));
+      const rowBg = (es) => (es.every((e) => e.old) ? 'background:#FBEFE8;' : es.every((e) => e.isNew) ? 'background:#E5EFE7;' : '');
+      if (times.length) html += `<table style="border-collapse:collapse;width:100%">${times.map((t) => { const es = byT[t], gone = es.every((e) => e.old), bg = rowBg(es); return `<tr><td style="${b};${bg}width:1%;white-space:nowrap;font-size:12pt"><span aria-hidden="true">${iconOfT(t)}</span> <b>${gone ? `<s>${fmtT(t, fr)}</s>` : fmtT(t, fr)}</b></td><td style="${b};${bg}">${es.map(cell).join('<br>')}</td></tr>`; }).join('')}</table>`;
       const prn = medsList.filter((m) => m.prn), loose = medsList.filter((m) => !(m.doses || []).length && !m.prn);
       if (prn.length) html += `<p><b>${fr ? 'Au besoin :' : 'When needed:'}</b> ${prn.map((m) => `<span data-notr>${esc(m.name)}</span>${doseOf(m) ? ' ' + esc(doseOf(m)) : ''}`).join(', ')}</p>`;
       if (loose.length) html += `<p><b>${fr ? 'Heures non indiquées :' : 'Times not given:'}</b> ${loose.map((m) => `<span data-notr>${esc(m.name)}</span>${doseOf(m) ? ' ' + esc(doseOf(m)) : ''}${m.freq && m.freq !== 'Not sure' ? ' (' + esc(tr(m.freq).toLowerCase()) + ')' : ''}`).join(', ')}</p>`;
       if (opt.after) {
         const ch = medChanges.filter((c) => c.change !== 'stop');
-        if (ch.length) html += `<p><b style="color:#B45309">${fr ? '⚠ Changements entendus à cette visite : à vérifier' : '⚠ Changes heard at this visit: check these'}</b></p><ul>${ch.map((c) => `<li><b>${c.change === 'start' ? (fr ? 'Nouveau' : 'New') : (fr ? 'Changé' : 'Changed')}:</b> <span data-notr>${esc(c.name)}</span>${c.dose ? ' ' + esc(c.dose) : ''}${c.howOften ? ', ' + esc(c.howOften) : ''}${(c.times || []).length ? ' (' + c.times.map((s) => { const x = SLOTS.find((y) => y[0] === s); return x[1] + ' ' + (fr ? x[3] : x[2]).toLowerCase(); }).join(', ') + ')' : ''}</li>`).join('')}</ul>`;
+        if (ch.length) html += `<p><b style="color:#B45309">${fr ? '⚠ Changements entendus à cette visite : à vérifier' : '⚠ Changes heard at this visit: check these'}</b></p><ul>${ch.map((c) => `<li><b>${c.change === 'start' ? (fr ? 'Nouveau' : 'New') : (fr ? 'Changé' : 'Changed')}:</b> <span data-notr>${esc(c.name)}</span>${c.dose ? ' ' + esc(c.dose) : ''}${c.howOften ? ', ' + esc(c.howOften) : ''}${chTimes(c, fr) ? ', ' + chTimes(c, fr) : ''}${(c.times || []).length ? ' (' + c.times.map((s) => { const x = SLOTS.find((y) => y[0] === s); return x[1] + ' ' + (fr ? x[3] : x[2]).toLowerCase(); }).join(', ') + ')' : ''}</li>`).join('')}</ul>`;
       }
       html += `<p class="foot">${opt.after && medChanges.length ? (fr ? 'Les lignes ⚠ viennent de l’enregistrement et peuvent être mal entendues. Vérifiez avec votre médecin ou votre pharmacien avant de changer quoi que ce soit. ' : 'Lines marked ⚠ come from the recording and may be misheard. Check with your doctor or pharmacist before changing how you take anything. ') : ''}${opt.after && !medChanges.length && recapDone ? (fr ? 'Aucun changement de médicament entendu dans l’enregistrement. ' : 'No medicine changes were heard in the recording. ') : ''}${opt.doc ? (fr ? 'Horaire indiqué par le patient.' : 'Schedule as given by the patient.') : fr ? 'Vérifiez avec vos étiquettes et votre pharmacien.' : 'Check against your labels and with your pharmacist.'}</p>`;
       return html;
     }
+    // "take it at 10:30, not 11": the times to add and cross out for each medicine on the list. Only when the exact time was
+    // said, it fits one medicine only, and every time to stop is really on the list; anything less clear stays as a line of text.
+    function medTimePlan() {
+      const plan = new Map(), nm = (x) => lc(medCA(x)).replace(/\s+/g, ' ').trim();
+      medChanges.forEach((c) => {
+        const add0 = Array.isArray(c.addTimes) ? c.addTimes : [], stop = Array.isArray(c.stopTimes) ? c.stopTimes : [];
+        if (c.change !== 'change' || !(add0.length || stop.length)) return;
+        const exact = medsList.filter((m) => nm(m.name) === nm(c.name)), near = exact.length ? exact : medsList.filter((m) => sameMed(medCA(c.name), medCA(m.name)));
+        const m = near.length === 1 ? near[0] : null; if (!m || plan.has(m)) return;
+        const doses = m.doses || [], have = doses.map((x) => x.t);
+        if (!stop.every((t) => have.includes(t))) return;
+        const add = add0.filter((t) => !have.includes(t)); if (!add.length && (!stop.length || stop.length >= have.length)) return;
+        const ns = [...new Set((stop.length ? doses.filter((x) => stop.includes(x.t)) : doses).map((x) => x.n))];
+        plan.set(m, { stop, add: add.map((t) => ({ t, n: ns.length === 1 ? ns[0] : 0 })) });
+      });
+      return plan;
+    }
+    const chTimes = (c, fr) => [(c.addTimes || []).length ? (fr ? 'nouvelle heure ' : 'new time ') + c.addTimes.map((t) => fmtT(t, fr)).join(', ') : '',
+      (c.stopTimes || []).length ? (fr ? 'ancienne heure ' : 'old time ') + c.stopTimes.map((t) => fmtT(t, fr)).join(', ') : ''].filter(Boolean).join(', ');
     const sameMed = (a, b) => { const k = (x) => lc(x).split(/\s+/)[0]; return lc(a).includes(k(b)) || lc(b).includes(k(a)); };
     const fmtMed = (m) => [m.name, doseOf(m), schedText(m, false)].filter(Boolean).join(' · ');
     function syncMeds() {
@@ -5906,7 +5937,7 @@
     }
     // ---------- names: suggestions while typing, so the spelling is right ----------
     function medSuggest(q) {
-      const h = lc(q).trim(); if (h.length < 2) return [];
+      const h = lc(medCA(q)).trim().replace(/^carbidopa\s*[/-].*$/, 'levodopa/carbidopa'); if (h.length < 2) return [];
       const seen = new Set(), out = [], push = (i) => { if (!seen.has(i)) { seen.add(i); out.push(MED_VOCAB[i]); } };
       MED_LC.forEach((m, i) => { if (m.startsWith(h)) push(i); });
       MED_LC.forEach((m, i) => { if (m.split(/[\s-]+/).some((w) => w.startsWith(h))) push(i); });
@@ -5925,6 +5956,7 @@
       return { amount: m[1].replace(/\s+/g, ''), unit: UNITS.map(lc).includes(lc(u)) ? UNITS.find((x) => lc(x) === lc(u)) : '' };
     }
     function medSetName(raw) {
+      raw = medCA(raw);
       medDraft.heard = raw; const m = medMatches(raw);
       if (m.length && m[0].score === 1) { medDraft.name = m[0].name; medDraft.sugg = []; }
       else { medDraft.name = raw.replace(/^./, (c) => c.toUpperCase()); medDraft.sugg = m.filter((x) => lc(x.name) !== lc(raw)); }
@@ -5932,7 +5964,7 @@
     }
     function medGo(stage) { medDraft.stage = stage; renderList(); applyLang(); speakStep(); }
     function medSave() {
-      const d = medDraft, m = { name: d.name, amount: d.amount, unit: d.amount ? d.unit : '', doseNote: d.doseNote, dose: d.amount ? `${d.amount} ${d.unit}` : d.doseNote, doses: sortDoses(d.doses), prn: d.prn, food: foodText(d.foodParts, false), foodParts: Object.assign({}, d.foodParts), freqParts: Object.assign(blankFreq(), d.freqParts || {}, { days: ((d.freqParts || {}).days || []).slice() }) };
+      const d = medFixCA(medDraft), m = { name: d.name, amount: d.amount, unit: d.amount ? d.unit : '', doseNote: d.doseNote, dose: d.amount ? `${d.amount} ${d.unit}` : d.doseNote, doses: sortDoses(d.doses), prn: d.prn, food: foodText(d.foodParts, false), foodParts: Object.assign({}, d.foodParts), freqParts: Object.assign(blankFreq(), d.freqParts || {}, { days: ((d.freqParts || {}).days || []).slice() }) };
       if (d.edit > -1) medsList[d.edit] = m; else medsList.push(m);
       SID('meds').none = false; SID('meds').fromLast = false; medDraft = blankMed(); medDraft.stage = 'list'; syncMeds(); medGo('list');
     }
@@ -5942,7 +5974,7 @@
       medGo('name'); if (!medKnown(m.name)) { medDraft.heard = m.name; medDraft.checkedFor = m.name; medCheck(); } }
     // A name that isn't on the medicine list goes to Claude for the real medicines it most likely is (Rama, 24 Nov:
     // voice typing turned a medicine into "BA Turn 25100"). Reid asks "Did you mean…?" before moving on.
-    const medKnown = (n) => { const x = lc(n || '').replace(/[.,]+$/, '').trim(); return !x || MED_LC.includes(x) || MED_LC.some((m) => x.startsWith(m + ' ')); };
+    const medKnown = (n) => { const x = lc(medCA(n)).replace(/[.,]+$/, '').trim(); return !x || MED_LC.includes(x) || MED_LC.some((m) => x.startsWith(m + ' ')); };
     async function medCheck(then) {
       const d = medDraft, raw = (d.heard || d.name || '').trim();
       if (!raw || medKnown(d.name)) { then && then(); return; }
@@ -5955,7 +5987,7 @@
         clearTimeout(tm); j = await r.json().catch(() => null); if (!r.ok || !j || !j.ok) j = null;
       } catch (e) { j = null; }
       d.checking = false; if (medDraft !== d || d.stage !== 'name') return;
-      const fromAI = (j ? j.candidates : []).filter((c) => c.name && lc(c.name) !== lc(d.name)).map((c) => ({ name: c.name.replace(/^./, (x) => x.toUpperCase()), dose: c.dose || '', score: 0.9 }));
+      const fromAI = (j ? j.candidates : []).filter((c) => c.name && lc(c.name) !== lc(d.name)).map((c) => medFixCA({ name: c.name.replace(/^./, (x) => x.toUpperCase()), dose: c.dose || '', score: 0.9 }));
       const seen = new Set(fromAI.map((c) => lc(c.name)));
       d.sugg = fromAI.concat((d.sugg || []).filter((c) => !seen.has(lc(c.name)))).slice(0, 3);
       renderList(); applyLang();
@@ -5963,7 +5995,7 @@
       else then && then();
     }
     function medPickSugg(c) {
-      const d = medDraft; d.name = c.name; d.sugg = [];
+      const d = medDraft; c = medFixCA(Object.assign({}, c)); d.name = c.name; d.sugg = [];
       if (c.dose && !d.amount) { const sd = splitDose(c.dose); if (sd) { d.amount = sd.amount; if (sd.unit) d.unit = sd.unit; } }
       medGo(d.amount ? (d.doses.length ? 'sched' : 'dose') : 'dose');
     }
@@ -6265,8 +6297,8 @@
       if (d0 && Array.isArray(d0.medsList)) medsList = d0.medsList.filter((m) => m && m.name).map((m) => {   // older lists: carry over what's there
         if (!m.doses && Array.isArray(m.times)) m.doses = m.times.map((s) => ({ t: SLOT_TIME[s], n: 1 }));
         if (!m.amount && m.dose) { const sd = splitDose(m.dose); if (sd) { m.amount = sd.amount; m.unit = sd.unit || ''; } }
-        if (!m.doses) m.doses = []; if (m.freq === 'Only when needed') m.prn = true; return m; });
-      else if (d0 && d0.answers && d0.answers.meds) medsList = qLines(d0.answers.meds).map((x) => ({ name: x, dose: '', doses: [] }));
+        if (!m.doses) m.doses = []; if (m.freq === 'Only when needed') m.prn = true; return medFixCA(m); });
+      else if (d0 && d0.answers && d0.answers.meds) medsList = qLines(d0.answers.meds).map((x) => ({ name: medCA(x), dose: '', doses: [] }));
       if (medsList.length) medDraft.stage = 'list';
     } catch (e) { /* start fresh */ }
 
@@ -10365,7 +10397,7 @@
       add('Note about the next appointment', (document.getElementById('customTaskInput') || {}).value);
       const n = recapNext || {}; if (n.date || n.when) add('Next appointment', (n.date ? untilText(n.date) : n.when) + (n.with ? ', with ' + n.with : ''));
       add('Who to contact with questions', recapContact);
-      if (medChanges.length) L.push('Medicine changes heard in the recording:\n' + medChanges.map((m) => `- ${m.change} ${m.name}${m.dose ? ' ' + m.dose : ''}${m.howOften ? ', ' + m.howOften : ''}`).join('\n'));
+      if (medChanges.length) L.push('Medicine changes heard in the recording:\n' + medChanges.map((m) => `- ${m.change} ${m.name}${m.dose ? ' ' + m.dose : ''}${m.howOften ? ', ' + m.howOften : ''}${chTimes(m, false) ? ', ' + chTimes(m, false) : ''}`).join('\n'));
       AFTER.papers.forEach((p) => L.push(`Paper from the visit: ${p.kind}\n` + p.points.concat(p.todo).map((x) => '- ' + x).join('\n')));
       let out = L.join('\n');
       if (transcript) out += '\n\nTranscript of the visit recording (no speaker names, words may be misheard):\n' + transcript.slice(-Math.max(2000, 13500 - out.length));
@@ -11328,12 +11360,11 @@
       app.classList.toggle('side-menu', on);
       app.style.setProperty('--wh-mw', Math.round(Math.min(700, app.getBoundingClientRect().width * 0.62) / (parseFloat(app.style.zoom) || 1)) + 'px');   // about 700px on screen (less on a narrow window), whatever the page zoom
       if (!on || !side) return;
-      [...side.children].forEach((c) => { if (['reidBadge', 'reidHello', 'lpShow'].includes(c.id)) return; c.remove(); });
+      [...side.children].forEach((c) => { if (['reidBadge', 'reidHello', 'lpShow', 'askMe'].includes(c.id)) return; c.remove(); });
       const home = steps[currentIndex].mode === 'landing';
       const item = (k, icon, en, fr, cur) => `<button type="button" data-wm="${k}" class="tactile-btn wm-i${cur ? ' on' : ''}"${cur ? ' aria-current="page"' : ''}><span class="wm-ic" aria-hidden="true">${WHI(icon, 20)}</span><span>${L2(en, fr)}</span></button>`;
       const nav = document.createElement('nav'); nav.className = 'wm'; nav.setAttribute('aria-label', L2('Menu', 'Menu'));
-      nav.innerHTML = `${home ? '' : '<p class="wm-hint">'}${home ? '' : L2('Tap Reid to have this screen read or explained.', 'Touchez Reid pour qu’il lise ou explique cet écran.') + '</p>'}
-        ${item('home', 'note', 'Home', 'Accueil', home)}${item('appts', 'calendar', 'My appointments', 'Mes rendez-vous')}
+      nav.innerHTML = `${item('home', 'note', 'Home', 'Accueil', home)}${item('appts', 'calendar', 'My appointments', 'Mes rendez-vous')}
         ${item('help', 'help', 'Help', 'Aide')}${item('settings', 'gear', 'Settings', 'Réglages')}
         ${item('chat', 'speak', 'Chat with Rama', 'Écrire à Rama')}`;
       const show = document.getElementById('lpShow'); if (show && show.parentElement === side) side.insertBefore(nav, show); else side.appendChild(nav);
@@ -11365,6 +11396,45 @@
       #appContainer.side-menu #reidHello { padding-top: 10px !important; padding-bottom: 10px !important; }
       #appContainer.side-menu .wm-i { min-height: 44px; font-size: 15px; } #appContainer.side-menu .wm-ic { width: 32px; height: 32px; }`; document.head.appendChild(st); }
     try { sideMenu(); } catch (e) { /* drawn next time */ }
+
+    // ---------- "Ask me for help": says what the helper's face is for (Rama, 22 Dec) ----------
+    // One small speech bubble beside the face on phones, under it on tablets and computers. Pressing it is the same as
+    // pressing the face. Where it can't fit (a very small screen, or a long translation) it steps aside.
+    const askMe = document.createElement('button'); askMe.type = 'button'; askMe.id = 'askMe'; askMe.className = 'ask-me';
+    askMe.addEventListener('click', (e) => { e.stopPropagation(); const f = document.getElementById('companionEmblem'); if (f) f.click(); });
+    function fitAsk() {
+      if (askMe.hidden) return;
+      askMe.style.display = '';   // out of the way altogether when there's no room, so Settings is never pushed off the screen
+      const app = document.getElementById('appContainer'), r = askMe.getBoundingClientRect(), nx = askMe.nextElementSibling && askMe.nextElementSibling.getBoundingClientRect(), hd = askMe.closest('header'), end = hd && hd.getBoundingClientRect();
+      const tight = !app.classList.contains('wide') && (askMe.scrollWidth > askMe.clientWidth + 1 || r.height > askMe.parentElement.getBoundingClientRect().height + 1 || (nx && nx.width && r.right > nx.left - 3) || (nx && end && nx.right > end.right + 1) || r.left < document.getElementById('companionEmblem').getBoundingClientRect().right);
+      askMe.style.display = tight ? 'none' : '';
+    }
+    let askLang = '';
+    function placeAsk() {
+      const app = document.getElementById('appContainer'), wide = app.classList.contains('wide'), head = app.querySelector(':scope > header'), side = document.getElementById('sideReid'), badge = document.getElementById('reidBadge'), st = steps[currentIndex];
+      askMe.hidden = !st || st.mode === 'landing';
+      if (wide && side && badge && badge.parentElement === side) { if (badge.nextElementSibling !== askMe) badge.after(askMe); }
+      else if (!wide && head) { const face = document.getElementById('companionEmblem').parentElement; if (face.parentElement === head) { face.classList.add('ask-face'); if (face.nextElementSibling !== askMe) face.after(askMe); } }
+      if (askLang !== lang) { askLang = lang; askMe.innerHTML = `<span>${L2('Ask me for help', 'Besoin d’aide ?')}</span>`; if (typeof applyLang === 'function') applyLang(askMe); setTimeout(fitAsk, 1500); }
+      requestAnimationFrame(fitAsk);
+    }
+    { const rcsA = renderCurrentStep; renderCurrentStep = function () { const r = rcsA.apply(this, arguments); placeAsk(); return r; }; }
+    { const saA = sizeApp; sizeApp = function () { const r = saA.apply(this, arguments); placeAsk(); return r; }; }
+    { const rsA = renderSide; renderSide = function () { const r = rsA.apply(this, arguments); placeAsk(); return r; }; }
+    { const st = document.createElement('style'); st.textContent = `
+      .ask-me { position: relative; flex: 0 0 auto; border: 0; cursor: pointer; background: #3B5E42; color: #fff; font: inherit; font-weight: 800; line-height: 1.15; border-radius: 14px; box-shadow: 0 1px 2px rgba(30,70,39,.25), 0 8px 18px -8px rgba(30,70,39,.45); }
+      .ask-me[hidden] { display: none; }
+      .ask-me:focus-visible { outline: 3px solid #D97706; outline-offset: 2px; }
+      .ask-me::before { content: ''; position: absolute; width: 12px; height: 12px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+      #appContainer:not(.wide) .ask-me { margin-right: auto; min-height: 44px; padding: 5px 9px; font-size: 14px; max-width: 78px; text-align: left; }
+      #appContainer:not(.wide) .ask-me::before { left: -4px; top: calc(50% - 6px); }
+      #appContainer.wide .ask-me { align-self: flex-start; min-height: 44px; padding: 0 16px; font-size: 15.5px; margin: 8px 0 4px; }
+      #appContainer.wide .ask-me::before { top: -4px; left: 32px; }
+      #appContainer:not(.wide) > header > .ask-face { flex: 0 0 auto; }
+      @media (max-width: 379px) { #appContainer:not(.wide) .ask-me { font-size: 13px; padding: 5px 6px; margin-left: -2px; } }
+      #appContainer.wide.tall #sideReid > button#askMe { align-self: center; text-align: center; min-height: 52px; padding: 8px 12px; background: #3B5E42; color: #fff; border-radius: 16px; font-size: 16px !important; margin: 4px 0; }
+      #appContainer.wide:not(.tall) .ask-me { min-height: 54px; } #appContainer.wide.tall .ask-me::before { left: calc(50% - 6px); }`; document.head.appendChild(st); }
+    try { placeAsk(); } catch (e) { console.warn('Ask me label', e); }
 
 
     // ---------- Welcome back home: language already chosen, so it's a small link at the bottom, not the big row (Rama, 27 Nov) ----------
@@ -11803,7 +11873,7 @@
     const ckWindow = () => { const iso = upcomingISO(); return !!iso && daysTo(iso) <= 7; };
 
     // keep the medicine changes with each finished visit, so the next visit can show them
-    { const vn = visitNow; visitNow = function () { const v = vn.apply(this, arguments); try { v.meds = (medChanges || []).map((m) => ({ change: m.change, name: m.name, dose: m.dose || '', howOften: m.howOften || '' })); } catch (e) { console.warn('Medicine changes not kept', e); } return v; }; }
+    { const vn = visitNow; visitNow = function () { const v = vn.apply(this, arguments); try { v.meds = (medChanges || []).map((m) => ({ change: m.change, name: m.name, dose: m.dose || '', howOften: [m.howOften, chTimes(m, lang === 'fr')].filter(Boolean).join(', ') })); } catch (e) { console.warn('Medicine changes not kept', e); } return v; }; }
 
     // Rama, 1 Dec: the check-in asks what matters for THIS person, from their own history (health conditions, the reason
     // for the visit, who it's with). "Overall" always comes first, then up to 3 that fit. Nothing generic like falls unless

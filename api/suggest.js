@@ -8,6 +8,7 @@
 // - Only error status codes are logged, never request content.
 // No npm dependencies on purpose, same as api/contact.js.
 
+import { medTimes } from './_medtimes.js';
 import { removePersonalDetails } from './_pii.js';
 import { CLINICAL_GUIDE } from './_guide.js';
 import { LANGS } from './_langs.js';
@@ -584,7 +585,7 @@ Fill in the patient's after-visit notes:
 - "todo": things to do after the visit, each one complete short sentence that makes sense on its own (what, and when if it was said), starting with a verb, saying who does it when it is not the patient ("The doctor is sending the blood work requisition"). Include tests, medicines to start, stop or change (including taking a medicine more regularly), activities or exercise the doctor recommends, referrals, and booking the next visit.
 - "nextWith": who the next appointment is with, as said. "nextWhen": when, in the doctor's words ("in about 6 months"). "nextDate" (YYYY-MM-DD) and "nextTime" (HH:MM, 24-hour) only if an exact date or time was said, otherwise "".
 - "contact": who to contact with questions before the next visit and how, if it was said, otherwise "".
-- "medChanges": each medicine the doctor clearly said to start, stop, or take differently (new dose or new times). "name" exactly as said; "change" is "start", "stop" or "change"; "dose" only if said, else ""; "times": the times of day only if said, using "am" (morning or breakfast), "noon" (lunch), "pm" (evening or supper) and "bed" (bedtime), else []; "howOften" in the doctor's words if said ("twice a day", "as needed"), else ""; "from": the transcript line numbers where it was said. Use the patient's current medicine list to match names. Leave out anything you are not sure the doctor decided. Empty if no medicine changed.
+- "medChanges": each medicine the doctor clearly said to start, stop, or take differently (new dose or new times). "name" exactly as said; "change" is "start", "stop" or "change"; "dose" only if said, else ""; "times": the times of day only if said, using "am" (morning or breakfast), "noon" (lunch), "pm" (evening or supper) and "bed" (bedtime), else []; "howOften" in the doctor's words if said ("twice a day", "as needed"), else ""; "stopTimes": exact clock times, as 24-hour HH:MM, that are on the patient's current medicine list for this medicine and that the doctor clearly said to no longer take it at; "addTimes": exact clock times, as 24-hour HH:MM, that the doctor clearly said to take it at and that are not on the list ("take the 11 o'clock pill at 10:30 instead" is stopTimes ["11:00"], addTimes ["10:30"]). Work out morning or afternoon only from what was said and the list. Use [] for both unless the exact times were said: never work out a time from "half an hour earlier" or "closer together", and never turn "in the morning" into a clock time; "from": the transcript line numbers where it was said. Use the patient's current medicine list to match names. Leave out anything you are not sure the doctor decided. Empty if no medicine changed.
 - "saidFrom": for each line of "said", in the same order, the numbers of the transcript lines (written as [n] at the start of each line) where the doctor said it, so the family can play the doctor's own words. Use [] for every line when the transcript has no numbers.
 
 Rules, most important first:
@@ -616,6 +617,8 @@ Rules, most important first:
  * @property {string} dose
  * @property {string[]} times
  * @property {string} howOften
+ * @property {string[]} addTimes
+ * @property {string[]} stopTimes
  * @property {number[]} from
  */
 const RECAP_SCHEMA = {
@@ -653,9 +656,11 @@ const RECAP_SCHEMA = {
           dose: { type: 'string' },
           times: { type: 'array', items: { type: 'string', enum: ['am', 'noon', 'pm', 'bed'] } },
           howOften: { type: 'string' },
+          addTimes: { type: 'array', items: { type: 'string' } },
+          stopTimes: { type: 'array', items: { type: 'string' } },
           from: { type: 'array', items: { type: 'integer' } },
         },
-        required: ['name', 'change', 'dose', 'times', 'howOften', 'from'],
+        required: ['name', 'change', 'dose', 'times', 'howOften', 'addTimes', 'stopTimes', 'from'],
         additionalProperties: false,
       },
     },
@@ -1196,6 +1201,7 @@ export default async function handler(req, res) {
             dose: clean(m && m.dose, 80),
             times: (Array.isArray(m && m.times) ? m.times : []).filter((t) => ['am', 'noon', 'pm', 'bed'].includes(t)),
             howOften: clean(m && m.howOften, 80),
+            ...medTimes(m),
             from: (Array.isArray(m && m.from) ? m.from : []).filter((n) => Number.isInteger(n) && n > 0).slice(0, 12),
           }))
           .filter((m) => m.name),
